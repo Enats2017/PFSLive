@@ -1025,6 +1025,23 @@ const _processLocationForSendInternal = async (
       return;
     }
 
+    // ✅ [#PRE-GUN-FIX] (2026-11-30, Trail de la Soupe) The race-start check above
+    // reads the CLOCK, not the fix: a fix RECORDED before the gun that the engine
+    // hands over after it went through. p8557's 07:43:30 fix (12 km from the
+    // start, gun 08:30) went out at 11:19 and p9154's Start-time fix (09:43:31,
+    // gun 10:00) at 12:00, each queued in the middle of a dead-zone backlog, and
+    // became the first point of the trail. Sent live it would be worse: the
+    // server stamps a live fix more than 30 min off its clock with the current
+    // time, so it would land as a jump back to the start line. A fix from before
+    // the gun is never part of the race; manual start has no gun to compare.
+    if (manualStart !== 1 && fixTs > 0 && raceStartTime) {
+      const gunMs = new Date(raceStartTime).getTime();
+      if (!isNaN(gunMs) && fixTs < gunMs) {
+        await addLog('⏳', `PRESTART_SKIP — fix recorded before the gun (${new Date(fixTs).toISOString().slice(11, 19)}), handed over after it${tag}`);
+        return;
+      }
+    }
+
     // ── BOUNDED MULTI-BATCH DRAIN ──────────────────────────────────────────
     // processQueue drains at most batchSize (50) per call. After a long outage
     // the backlog can be hundreds deep; draining ONE batch per onLocation fire

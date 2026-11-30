@@ -45,6 +45,29 @@ test('an API without the field keeps the button', () => {
   assert.strictEqual(canShowConnectButton({}), true);
 });
 
+test('an ENDED distance has no button (Saturday card on the Sunday of a two-day event)', () => {
+  for (const s of ['available', 'membership_required', 'limit_reached', 'membership_upcoming', 'unavailable', undefined]) {
+    assert.strictEqual(canShowConnectButton({ registration_closed: 0, registration_status: s, countdown: { status: 'finished' } }), false, String(s));
+  }
+  assert.strictEqual(canShowConnectButton({ countdown: { status: 'finished' } }), false, 'signed out');
+});
+
+test('a runner registered on an ended distance keeps the button, to undo', () => {
+  assert.strictEqual(canShowConnectButton({ registration_status: 'registered', countdown: { status: 'finished' } }), true);
+});
+
+test('a distance not started or under way keeps the button', () => {
+  for (const st of ['not_started', 'in_progress']) {
+    assert.strictEqual(canShowConnectButton({ registration_status: 'available', countdown: { status: st } }), true, st);
+  }
+  assert.strictEqual(canShowConnectButton({ registration_status: 'available', countdown: null }), true, 'no countdown');
+});
+
+test('finished is the API\'s own status word (event_detail_api buildCountdown)', () => {
+  const svc = fs.readFileSync(path.join(path.resolve(process.cwd(), 'src'), 'services/eventDetailService.ts'), 'utf8');
+  assert.ok(/countdown:\s*\{[\s\S]*?status: string/.test(svc), 'Distance.countdown.status is typed');
+});
+
 const root = path.resolve(process.cwd(), 'src');
 
 test('the closed popup exists in all three languages, with its own text', () => {

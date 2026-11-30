@@ -3071,6 +3071,50 @@ const L = () => load('services/locationService').locationService;
     await startSession('2', '12');
     assert.ok(!M.store.has('@PFSLive:recentFixTs'));
   });
+  // [#PRE-GUN-FIX] p8557 / p9154 (Trail de la Soupe 2026-11-29): a fix RECORDED before the gun, handed
+  // over by the engine after it, passed the clock-based race-start check and was sent (queued in a
+  // dead-zone backlog) — the first point of the trail, 12 km from the start. liveStart's gun is 60 min ago.
+  const preGunLogged = async () => (await GPS().getFullTrackingLog()).some((e) => /^PRESTART_SKIP — fix recorded before the gun/.test(e.msg));
+  test('[#PRE-GUN-FIX] a fix recorded before the gun, handed over after it → not sent (was sent, p9154)', async () => {
+    await liveStart();
+    M.clock += 31000; await fireCapturedAt(M.clock);                  // a race fix: sent
+    const n = locBodies().length;
+    M.clock += 31000; await fireCapturedAt(M.clock - 77 * 60000);     // recorded 17 min before the gun
+    assert.strictEqual(locBodies().length, n, 'not sent');
+    assert.ok(await preGunLogged(), 'logged as PRESTART_SKIP');
+  });
+  test('[#PRE-GUN-FIX] … nor queued while offline (was queued in the dead-zone backlog, p8557)', async () => {
+    await liveStart();
+    setQ([fix(2, 12, 3), fix(2, 12, 2)]);                             // a backlog: the next fix would queue behind it
+    M.store.set('@PFSLive:offlineCooldownUntil', String(M.clock + 120000));
+    const before = getQ().length;
+    M.clock += 31000; const stale = M.clock - 107 * 60000;            // recorded 47 min before the gun
+    await fireCapturedAt(stale);
+    assert.strictEqual(getQ().length, before, 'queue unchanged');
+    assert.ok(!getQ().some((f) => f.timestamp === new Date(stale).toISOString()));
+    M.clock += 31000; await fireCapturedAt(M.clock);                  // the next race fix still queues
+    assert.strictEqual(getQ().length, before + 1);
+  });
+  test('[#PRE-GUN-FIX] a fix recorded at the gun or after it is sent as before', async () => {
+    await liveStart();
+    M.clock += 31000; await fireCapturedAt(M.clock);
+    const n = locBodies().length;
+    M.clock += 31000; await fireCapturedAt(M.clock - 59 * 60000);     // 1 min after the gun, late but real
+    assert.strictEqual(locBodies().length, n + 1);
+    assert.ok(!(await preGunLogged()));
+  });
+  test('[#PRE-GUN-FIX] manual start (no gun to compare) → an early capture time is still sent', async () => {
+    liveAnswers.length = 0; lat = 50; answerLocation();
+    const { gpsService } = load('services/gpsService');
+    await gpsService.startWatchingPosition(() => {}, () => {}, 30, '2', '12', 't', 'b', 59,
+      new Date(M.clock + 3 * 3600000).toISOString(), 1, 'Test race');   // gun 3 h away, manual start
+    M.clock += 1000; await fireCapturedAt(M.clock);                   // first fix: position recorded
+    M.clock += 31000; await fireCapturedAt(M.clock);
+    const n = locBodies().length;
+    M.clock += 31000; await fireCapturedAt(M.clock - 5000);
+    assert.strictEqual(locBodies().length, n + 1);
+    assert.ok(!(await preGunLogged()));
+  });
   results.push(await run('21. GTLC Winter day 2: liveness from fixes (no heartbeat while moving), server wake push'));
 
   // ════════════ 22. Start/Stop lifecycle audit (2026-11-26) ════════════
