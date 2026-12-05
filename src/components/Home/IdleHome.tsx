@@ -3,18 +3,22 @@
 // ✅ Home when there is NO upcoming race — which is most users, most of the
 // time. It used to be a title and two buttons, with nothing to come back for.
 //
-// Top to bottom (the live-now section above it stays in HomeScreen):
-//  1. "No race coming up" + Find a race → the event list
-//  2. The next few upcoming events, from the SAME event_list_api call the
-//     event list makes (eventService.getEvents) — no new endpoint.
-// Every section hides itself when empty; a failed fetch just hides section 2.
+// Shows the next few upcoming events, from the SAME event_list_api call the
+// event list makes (eventService.getEvents) — no new endpoint. The live-now
+// section above it stays in HomeScreen. Hidden when empty; a failed fetch
+// just hides it.
+//
+// ✅ The "No race coming up — connect your next race to track it live" card
+// with its Find a race button was removed (client, 2026-12-05): it spoke to a
+// participant, but on the home screen we do not know yet whether the user is a
+// participant or a fan. The two buttons at the bottom of HomeScreen ("I am a
+// participant" / "I am a fan") are where that choice is made.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
-import { commonStyles } from '../../styles/common.styles';
 import { readinessStyles as s } from '../../styles/readiness.styles';
 import { eventService, EventItem } from '../../services/eventService';
 import { formatEventDate } from '../../utils/timeFormat';
@@ -84,22 +88,6 @@ export const IdleHome: React.FC = () => {
 
   return (
     <View>
-      <View style={[commonStyles.card, { marginBottom: 0 }]}>
-        <Text style={s.emptyTitle}>{t('readiness:idle.noRaceTitle')}</Text>
-        <Text style={s.emptyBody}>{t('readiness:idle.noRaceBody')}</Text>
-        <TouchableOpacity
-          style={commonStyles.primaryButton}
-          onPress={() => {
-            void analyticsService.logInteraction('home', 'idle_find_race', 'tap');
-            navigation.navigate('ParticipantEvent');
-          }}
-          accessibilityRole="button"
-          activeOpacity={0.8}
-        >
-          <Text style={commonStyles.primaryButtonText}>{t('readiness:idle.findRace')}</Text>
-        </TouchableOpacity>
-      </View>
-
       {events.length > 0 && (
         <>
           <Text style={s.sectionLabel}>{t('readiness:idle.upcomingEvents')}</Text>
