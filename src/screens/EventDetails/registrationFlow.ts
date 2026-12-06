@@ -80,6 +80,7 @@ export type ThisIsMeOutcome =
   | 'membership'
   | 'already_registered'
   | 'invalid_bib'
+  | 'bib_taken'
   | 'validation'
   | 'failed';
 
@@ -105,6 +106,10 @@ export function thisIsMeOutcome(action: string): ThisIsMeOutcome {
     case 'bib_number_invalid':
     case 'not_found_in_race_result':
       return 'invalid_bib';
+    // ✅ [#BIB-ONE-ACCOUNT] (Terhills 2026-12-06): the bib is already connected
+    // to another Livio account for this race; one bib = one account.
+    case 'bib_taken':
+      return 'bib_taken';
     case 'validation_error':
     case 'missing_parameters':
       return 'validation';

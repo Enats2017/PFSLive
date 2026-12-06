@@ -328,6 +328,9 @@ const ParticipantResult = () => {
           case 'invalid_bib':
             showErrorModal('participantResult:error.invalidBibTitle', 'participantResult:error.invalidBibMessage');
             break;
+          case 'bib_taken':
+            showErrorModal('participantResult:error.bibTakenTitle', 'participantResult:error.bibTakenMessage');
+            break;
           case 'validation':
             showErrorModal('participantResult:error.validationErrorTitle', 'participantResult:error.validationErrorMessage');
             break;
@@ -398,6 +401,10 @@ const ParticipantResult = () => {
           case 'already_registered':
             setConfirmModalVisible(false);
             showErrorModal('participantResult:error.alreadyRegisteredTitle', 'participantResult:error.alreadyRegisteredMessage');
+            break;
+          case 'bib_taken':
+            setConfirmModalVisible(false);
+            showErrorModal('participantResult:error.bibTakenTitle', 'participantResult:error.bibTakenMessage');
             break;
           default:
             showErrorModal('participantResult:error.registrationFailedTitle', 'participantResult:error.registrationFailedMessage');

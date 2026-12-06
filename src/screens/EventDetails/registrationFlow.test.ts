@@ -78,6 +78,19 @@ test('M4: membership answers to "This is me" get the membership popup', () => {
   assert.strictEqual(thisIsMeOutcome('whatever'), 'failed');
 });
 
+test('Terhills 2026-12-06 [#BIB-ONE-ACCOUNT]: a bib already connected to another account gets its own message', () => {
+  assert.strictEqual(thisIsMeOutcome('bib_taken'), 'bib_taken');
+  // (own reader: the shared `read` below is declared after this test)
+  const read = (p: string) => fs.readFileSync(path.join(path.resolve(process.cwd(), 'src'), p), 'utf8').replace(/\r\n/g, '\n');
+  const screen = read('screens/EventDetails/ParticipantResult.tsx');
+  // both steps: "This is me" (confirm popup) and "Confirm" (e-mail to the owner)
+  assert.strictEqual((screen.match(/case 'bib_taken':\s*(setConfirmModalVisible\(false\);\s*)?showErrorModal\('participantResult:error\.bibTakenTitle', 'participantResult:error\.bibTakenMessage'\)/g) || []).length, 2);
+  for (const lang of ['en', 'fr', 'nl']) {
+    const j = JSON.parse(read(`i18n/participantResult/${lang}.json`));
+    assert.ok(j.error.bibTakenTitle && j.error.bibTakenMessage, lang);
+  }
+});
+
 test('review: "This is me" successes are successes, not "registration failed"', () => {
   assert.strictEqual(thisIsMeOutcome('registered'), 'registered');
   assert.strictEqual(thisIsMeOutcome('verification_email_sent'), 'email_sent');
