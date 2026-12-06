@@ -2076,7 +2076,7 @@ export const wakeFromPush = async (): Promise<void> => {
     const sent = parseInt((await AsyncStorage.getItem(BACKGROUND_SENT_COUNT_KEY)) || '0', 10) || 0;
     const ok = await locationService.saveTrackingLog(
       String(p.participantId), String(p.eventId),
-      await _readFullLog(), sent, await locationQueueService.getQueueSize(),
+      await _readFullLog(), sent, await locationQueueService.getQueueSize(), 'wake',
     );
     if (!ok) await AsyncStorage.removeItem(WAKE_LOG_AT_KEY);   // the next wake may try again
   } catch { /* a wake must never throw into the task runner */ }
@@ -2648,7 +2648,7 @@ const _maybeUploadInterimLogInner = async (): Promise<void> => {
 
     const ok = await locationService.saveTrackingLog(
       String(p.participantId), String(p.eventId),
-      await _readFullLog(), 0, await locationQueueService.getQueueSize(),
+      await _readFullLog(), 0, await locationQueueService.getQueueSize(), 'interim',
     );
     if (!ok) {
       _interimLastFailAt = Date.now();

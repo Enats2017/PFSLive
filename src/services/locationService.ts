@@ -797,6 +797,12 @@ export const locationService = {
     logs: TrackingLogEntry[],
     totalSent: number,
     totalQueued: number,
+    // ✅ [#INTERIM-LOG] (2026-12-05) 'wake' / 'interim' for the uploads made
+    // MID-SESSION (wake push, "No fix sent" diagnostics). The server marks those
+    // rows so the watch cron and home_api do not take them for a Stop — a wake
+    // upload silenced every later watch push for that runner (p9942, Terhills).
+    // Left out for a Stop / finish. Builds without it are recognised by content.
+    logKind?: 'wake' | 'interim',
     // Returns TRUE only on a confirmed save. It used to return void and swallow
     // every failure, so callers set their "already uploaded" flag even when the
     // upload had failed — the documented retry could never happen and the log was
@@ -812,6 +818,7 @@ export const locationService = {
           logs,
           totalSent,
           totalQueued,
+          ...(logKind ? { logKind } : {}),
           // App version + OTA update id appended: "ios 26.6" alone could never tie
           // a failing session to the build (or eas update) it was running.
           deviceInfo: `${Platform.OS} ${Platform.Version} app:${Application.nativeApplicationVersion ?? '?'} upd:${(Updates.updateId ?? 'embedded').slice(0, 8)}`,

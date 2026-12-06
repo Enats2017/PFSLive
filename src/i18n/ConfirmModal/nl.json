@@ -25,6 +25,8 @@
     "registrationFailedTitle": "Registratie Mislukt",
     "registrationFailedMessage": "Kan registratie niet voltooien. Probeer het opnieuw.",
     "confirmationFailedTitle": "Bevestiging Mislukt",
-    "confirmationFailedMessage": "Kan registratie niet bevestigen. Probeer het opnieuw."
+    "confirmationFailedMessage": "Kan registratie niet bevestigen. Probeer het opnieuw.",
+    "notYourBibTitle": "Niet jouw startnummer",
+    "notYourBibMessage": "Dit startnummer staat op een ander e-mailadres. Gebruik \"Dit ben ik\" in de deelnemerslijst: de eigenaar krijgt dan een e-mail om te bevestigen."
   }
 }

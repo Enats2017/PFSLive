@@ -69,13 +69,20 @@ module.exports = ({ M, load, test, SRC }) => {
       const nodes = walk(C({}));
       const tiles = nodes.filter((n) => n.props && typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button');
       const badges = (tile) => walk(tile.children).filter((n) => n.props && n.props.label === 'livetracking:raceState_live');
-      // tiles[0] is "Find a race"; the event tiles follow
-      assert.strictEqual(tiles.length, 3, 'find-a-race + 2 event tiles');
-      assert.strictEqual(badges(tiles[1]).length, 1, 'live tile badged');
-      assert.strictEqual(badges(tiles[1])[0].props.tone, 'lime');
-      assert.strictEqual(badges(tiles[1])[0].props.caps, true);
-      assert.strictEqual(badges(tiles[2]).length, 0, 'upcoming tile not badged');
+      // Only the 2 event tiles: the "Find a race" card was removed (client 2026-12-05)
+      assert.strictEqual(tiles.length, 2, '2 event tiles, no find-a-race');
+      assert.strictEqual(badges(tiles[0]).length, 1, 'live tile badged');
+      assert.strictEqual(badges(tiles[0])[0].props.tone, 'lime');
+      assert.strictEqual(badges(tiles[0])[0].props.caps, true);
+      assert.strictEqual(badges(tiles[1]).length, 0, 'upcoming tile not badged');
     } finally { M.useStateMap = prev; }
+  });
+  test('IdleHome: no participant-only "No race coming up / Find a race" card on home (client 2026-12-05)', () => {
+    const src = read('components/Home/IdleHome.tsx');
+    assert.ok(!src.includes("t('readiness:idle.noRaceTitle')"), 'noRaceTitle card still rendered');
+    assert.ok(!src.includes("t('readiness:idle.findRace')"), 'Find a race button still rendered');
+    const home = read('screens/HomeScreen.tsx');
+    assert.ok(home.includes("t('home:button.Participant')") && home.includes("t('home:button.Fan')"), 'the two choice buttons stay on home');
   });
   test('…badge label key exists in en / fr / nl livetracking', () => {
     for (const l of ['en', 'fr', 'nl']) assert.ok(json(`i18n/livetracking/${l}.json`).raceState_live, l);

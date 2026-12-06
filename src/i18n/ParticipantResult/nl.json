@@ -30,6 +30,8 @@
     "alreadyRegisteredMessage": "U bent al geregistreerd voor dit evenement.",
     "invalidBibTitle": "Verificatie Mislukt",
     "invalidBibMessage": "We konden je registratie niet verifiëren in de wedstrijdresultaten. Controleer je gegevens of neem contact op met de evenementorganisator.",
+    "bibTakenTitle": "Startnummer al gekoppeld",
+    "bibTakenMessage": "Dit startnummer is voor deze wedstrijd al gekoppeld aan een ander Livio-account. Eén startnummer kan door één account gebruikt worden. Is dit jouw startnummer? Neem contact op met support.",
     "validationErrorTitle": "Ongeldige gegevens",
     "validationErrorMessage": "Sommige informatie ontbreekt of is ongeldig.",
     "networkErrorTitle": "Verbindingsfout",

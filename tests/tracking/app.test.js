@@ -365,6 +365,7 @@ const L = () => load('services/locationService').locationService;
     assert.strictEqual(b.participantId, '2443'); assert.strictEqual(b.totalSent, 0);
     assert.ok(b.logs.some((e) => /No fix sent 10min after start — perm:always enabled:true/.test(e.msg)), 'diag line present');
     assert.ok(/app:1\.0\.9 upd:abcdef12/.test(b.deviceInfo), 'deviceInfo has version + update');
+    assert.strictEqual(b.logKind, 'interim', '[#INTERIM-LOG] the server must not take it for a Stop');
     assert.ok(!M.store.has('@PFSLive:logUploaded'), 'does not block the normal Stop upload');
   });
   test('second call → no second upload (one-shot)', async () => {
@@ -646,6 +647,7 @@ const L = () => load('services/locationService').locationService;
     const b = M.api.posted.find((p) => p.url.includes('save_tracking_log')).body;
     assert.strictEqual(b.deviceInfo, 'ios 26.6 app:1.0.9 upd:abcdef12');
     assert.strictEqual(b.totalSent, 42);
+    assert.ok(!('logKind' in b), 'a Stop carries no logKind [#INTERIM-LOG]');
   });
   test('#1 build with no OTA update yet → "upd:embedded", never undefined', async () => {
     M.updateId = null;
@@ -3000,6 +3002,8 @@ const L = () => load('services/locationService').locationService;
     M.clock += 16 * 60000;
     await withFix(() => GPS().wakeFromPush());
     assert.strictEqual(logPosts().length, 2);
+    // [#INTERIM-LOG] (2026-12-05, Terhills p9942) a wake upload counted as a Stop on the server
+    assert.deepStrictEqual(logPosts().map((p) => p.body.logKind), ['wake', 'wake']);
   });
   test('[#TRACK-WAKE] no fix in time (indoors) → the ping and the backlog still go', async () => {
     wakeArm(); setQ([fix(7136, 21, 3)]); answerLocation();

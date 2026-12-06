@@ -30,6 +30,8 @@
     "alreadyRegisteredMessage": "You are already registered for this event.",
     "invalidBibTitle": "Verification failed",
     "invalidBibMessage": "We couldn't verify your registration in the race results. Please check your information or contact the event organizer.",
+    "bibTakenTitle": "Bib already connected",
+    "bibTakenMessage": "This bib is already connected to another Livio account for this race. One bib can be used by one account only. If this is your bib, contact support.",
     "validationErrorTitle": "Invalid data",
     "validationErrorMessage": "Some information is missing or invalid.",
     "networkErrorTitle": "Connection error",
