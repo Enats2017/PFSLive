@@ -25,6 +25,8 @@
     "registrationFailedTitle": "Échec de l'Inscription",
     "registrationFailedMessage": "Impossible de compléter l'inscription. Veuillez réessayer.",
     "confirmationFailedTitle": "Échec de la Confirmation",
-    "confirmationFailedMessage": "Impossible de confirmer l'inscription. Veuillez réessayer."
+    "confirmationFailedMessage": "Impossible de confirmer l'inscription. Veuillez réessayer.",
+    "notYourBibTitle": "Ce n’est pas votre dossard",
+    "notYourBibMessage": "Ce dossard est enregistré avec une autre adresse e-mail. Utilisez \"C'est moi\" dans la liste des participants : son titulaire recevra un e-mail pour confirmer."
   }
 }

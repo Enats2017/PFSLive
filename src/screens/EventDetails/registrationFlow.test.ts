@@ -86,8 +86,24 @@ test('Terhills 2026-12-06 [#BIB-ONE-ACCOUNT]: a bib already connected to another
   // both steps: "This is me" (confirm popup) and "Confirm" (e-mail to the owner)
   assert.strictEqual((screen.match(/case 'bib_taken':\s*(setConfirmModalVisible\(false\);\s*)?showErrorModal\('participantResult:error\.bibTakenTitle', 'participantResult:error\.bibTakenMessage'\)/g) || []).length, 2);
   for (const lang of ['en', 'fr', 'nl']) {
-    const j = JSON.parse(read(`i18n/participantResult/${lang}.json`));
+    const j = JSON.parse(read(`i18n/ParticipantResult/${lang}.json`));
     assert.ok(j.error.bibTakenTitle && j.error.bibTakenMessage, lang);
+  }
+});
+
+test('audit 2026-12-06 [#BIB-ONE-ACCOUNT]: the Confirm step (event card) answers verification_required / bib_taken without an endless Retry', () => {
+  const read = (p: string) => fs.readFileSync(path.join(path.resolve(process.cwd(), 'src'), p), 'utf8').replace(/\r\n/g, '\n');
+  const hook = read('services/useRegistrationHandler.ts');
+  const i = hook.indexOf('const handleConfirmRegister');
+  assert.ok(i >= 0, 'no handleConfirmRegister');
+  const confirm = hook.slice(i, i + 6000);
+  assert.match(confirm, /case 'verification_required':\s*showErrorModal\('confirmModal:error\.notYourBibTitle', 'confirmModal:error\.notYourBibMessage'\);/);
+  assert.match(confirm, /case 'bib_taken':\s*showErrorModal\('participantResult:error\.bibTakenTitle', 'participantResult:error\.bibTakenMessage'\);/);
+  for (const lang of ['en', 'fr', 'nl']) {
+    const j = JSON.parse(read(`i18n/ConfirmModal/${lang}.json`));
+    assert.ok(j.error.notYourBibTitle && j.error.notYourBibMessage, lang);
+    const button = JSON.parse(read(`i18n/ParticipantResult/${lang}.json`)).button;
+    assert.ok(j.error.notYourBibMessage.includes(`"${button}"`), `${lang}: names the button "${button}"`);
   }
 });
 

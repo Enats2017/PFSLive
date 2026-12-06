@@ -25,6 +25,8 @@
     "registrationFailedTitle": "Registration failed",
     "registrationFailedMessage": "Unable to complete registration. Please try again.",
     "confirmationFailedTitle": "Confirmation failed",
-    "confirmationFailedMessage": "Unable to confirm registration. Please try again."
+    "confirmationFailedMessage": "Unable to confirm registration. Please try again.",
+    "notYourBibTitle": "Not your bib",
+    "notYourBibMessage": "This bib number is registered with another e-mail address. Use \"This is me\" in the participant list: its owner then gets an e-mail to confirm."
   }
 }

@@ -556,6 +556,19 @@ const useRegistrationHandler = (
             );
             break;
 
+          // ✅ [#BIB-ONE-ACCOUNT] (server 2026-12-06): a bib + no e-mail flag now
+          // connects only the bib's owner ('verification_required'), and a bib
+          // another account holds is refused ('bib_taken'). The server answers the
+          // same on every try, so no Retry: it fell to "confirmation failed" +
+          // Retry, forever.
+          case 'verification_required':
+            showErrorModal('confirmModal:error.notYourBibTitle', 'confirmModal:error.notYourBibMessage');
+            break;
+
+          case 'bib_taken':
+            showErrorModal('participantResult:error.bibTakenTitle', 'participantResult:error.bibTakenMessage');
+            break;
+
           case 'unauthorized':
           case 'token_invalid':
           case 'token_expired':
