@@ -561,11 +561,19 @@ const useRegistrationHandler = (
           // another account holds is refused ('bib_taken'). The server answers the
           // same on every try, so no Retry: it fell to "confirmation failed" +
           // Retry, forever.
+          // Round 2: the Confirm sheet closes first - left open under the error,
+          // its Confirm button got the same answer again.
           case 'verification_required':
+            setConfirmModalVisible(false);
+            setConfirmData(null);
+            setConfirmItem(null);
             showErrorModal('confirmModal:error.notYourBibTitle', 'confirmModal:error.notYourBibMessage');
             break;
 
           case 'bib_taken':
+            setConfirmModalVisible(false);
+            setConfirmData(null);
+            setConfirmItem(null);
             showErrorModal('participantResult:error.bibTakenTitle', 'participantResult:error.bibTakenMessage');
             break;
 

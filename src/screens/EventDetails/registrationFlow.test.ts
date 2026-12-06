@@ -97,8 +97,10 @@ test('audit 2026-12-06 [#BIB-ONE-ACCOUNT]: the Confirm step (event card) answers
   const i = hook.indexOf('const handleConfirmRegister');
   assert.ok(i >= 0, 'no handleConfirmRegister');
   const confirm = hook.slice(i, i + 6000);
-  assert.match(confirm, /case 'verification_required':\s*showErrorModal\('confirmModal:error\.notYourBibTitle', 'confirmModal:error\.notYourBibMessage'\);/);
-  assert.match(confirm, /case 'bib_taken':\s*showErrorModal\('participantResult:error\.bibTakenTitle', 'participantResult:error\.bibTakenMessage'\);/);
+  // round 2: the Confirm sheet is closed before the error (else its Confirm button asks again)
+  const close = String.raw`setConfirmModalVisible\(false\);\s*setConfirmData\(null\);\s*setConfirmItem\(null\);\s*`;
+  assert.match(confirm, new RegExp(String.raw`case 'verification_required':\s*` + close + String.raw`showErrorModal\('confirmModal:error\.notYourBibTitle', 'confirmModal:error\.notYourBibMessage'\);`));
+  assert.match(confirm, new RegExp(String.raw`case 'bib_taken':\s*` + close + String.raw`showErrorModal\('participantResult:error\.bibTakenTitle', 'participantResult:error\.bibTakenMessage'\);`));
   for (const lang of ['en', 'fr', 'nl']) {
     const j = JSON.parse(read(`i18n/ConfirmModal/${lang}.json`));
     assert.ok(j.error.notYourBibTitle && j.error.notYourBibMessage, lang);
