@@ -402,6 +402,14 @@ const MembershipPlansScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
         return apiPlan.action !== 'subscribe' && apiPlan.action !== 'upgrade' && apiPlan.action !== 'current';
     })();
 
+    // Livio Pro and Unlimited left sale on 2026-11-10 (oc_membership.sale_disabled):
+    // the backend then returns no subscription tier, and the parts of this
+    // screen that only make sense for a subscription stay hidden - the
+    // "Continue with" bar, the "Just one race?" divider, the yearly-renewal
+    // note. Restore and the subscription info stay for existing subscribers.
+    // Hide only: no text on this screen was changed.
+    const sellsSubscriptions = visibleTiers.length > 0;
+
     const getBannerText = (): string => {
         if (!plansData) return t('membership:infoBanner.text') as string;
         const { has_membership, source, status, sessions_remaining } = plansData.entitlement;
@@ -553,6 +561,9 @@ const MembershipPlansScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
                     // paddingHorizontal, so a bare {paddingLeft: 0} removed it
                     paddingLeft: space.xl + sidePadding.paddingLeft,
                     paddingRight: space.xl + sidePadding.paddingRight,
+                    // No "Continue with" bar (nothing but the one-off for sale):
+                    // the bar carried the bottom inset, so the scroll takes it.
+                    ...(sellsSubscriptions ? null : { paddingBottom: space.xl + insets.bottom }),
                 }]}
                 showsVerticalScrollIndicator={false}
             >
@@ -603,13 +614,15 @@ const MembershipPlansScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
 
                 {singlePlan && (
                     <>
-                        <View style={styles.activationDivider}>
-                            <View style={styles.activationDividerLine} />
-                            <Text style={styles.activationDividerText}>
-                                {t('membership:activation.dividerLabel')}
-                            </Text>
-                            <View style={styles.activationDividerLine} />
-                        </View>
+                        {sellsSubscriptions && (
+                            <View style={styles.activationDivider}>
+                                <View style={styles.activationDividerLine} />
+                                <Text style={styles.activationDividerText}>
+                                    {t('membership:activation.dividerLabel')}
+                                </Text>
+                                <View style={styles.activationDividerLine} />
+                            </View>
+                        )}
 
                         <View style={styles.activationCard}>
                             <View style={styles.activationTopRow}>
@@ -666,9 +679,11 @@ const MembershipPlansScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
                     </>
                 )}
 
-                <Text style={styles.footerNote}>
-                    {t('membership:footerNote')}
-                </Text>
+                {sellsSubscriptions && (
+                    <Text style={styles.footerNote}>
+                        {t('membership:footerNote')}
+                    </Text>
+                )}
 
                 {/* ✅ Subscription info + required legal links */}
                 <Text style={styles.subscriptionInfoText}>
@@ -710,20 +725,22 @@ const MembershipPlansScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
             {/* The bottom inset once (the SafeAreaView above has no bottom
                 edge), and the button clear of the notch in landscape (0 in
                 portrait). */}
-            <View style={[styles.ctaWrapper, {
-                paddingBottom: insets.bottom + 20,
-                paddingLeft: space.xl + sidePadding.paddingLeft,
-                paddingRight: space.xl + sidePadding.paddingRight,
-            }]}>
-                <Button
-                    label={t('membership:cta.continueWith', { planName: getPlan(selected).name })}
-                    onPress={handleContinue}
-                    disabled={isContinueDisabled}
-                    loading={purchaseButtonLoading}
-                    icon="chevron-forward"
-                    iconPosition="trailing"
-                />
-            </View>
+            {sellsSubscriptions && (
+                <View style={[styles.ctaWrapper, {
+                    paddingBottom: insets.bottom + 20,
+                    paddingLeft: space.xl + sidePadding.paddingLeft,
+                    paddingRight: space.xl + sidePadding.paddingRight,
+                }]}>
+                    <Button
+                        label={t('membership:cta.continueWith', { planName: getPlan(selected).name })}
+                        onPress={handleContinue}
+                        disabled={isContinueDisabled}
+                        loading={purchaseButtonLoading}
+                        icon="chevron-forward"
+                        iconPosition="trailing"
+                    />
+                </View>
+            )}
 
             <MembershipPlanModel
                 visible={modalAction !== null}

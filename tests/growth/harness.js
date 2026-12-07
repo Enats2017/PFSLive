@@ -126,7 +126,10 @@ const AsyncStorage = {
   getAllKeys: async () => [...M.store.keys()],
 };
 
-const t = (key, params) => (params ? `${key}${JSON.stringify(params)}` : key);
+// M.tObjects (optional): what t(key, { returnObjects: true }) returns for a key a screen reads as an object.
+const t = (key, params) => (params && params.returnObjects && M.tObjects && M.tObjects[key] !== undefined
+  ? M.tObjects[key]
+  : (params ? `${key}${JSON.stringify(params)}` : key));
 
 const overrides = {
   react: ReactStub,

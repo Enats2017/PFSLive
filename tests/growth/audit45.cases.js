@@ -267,10 +267,30 @@ module.exports = ({ M, load, test, SRC }) => {
 
   // ── Membership + athlete suggestions ──────────────────────────────────────
   test('membership checkout bar (rendered): the bottom inset ONCE — the bar pads it (white to the edge), the screen no longer does (it was added twice: 34+34+20 portrait, 21+21+20 landscape); the button clear of the notch in landscape', () => {
-    const bar = (win, ins) => quiet(() => screen(win, ins, () => {
-      const all = walk(load('screens/ProfileScreen/MembershipPlansScreen').default({ route: { params: {} }, navigation: nav }));
-      return pts(flat(all.find((x) => x.n.props && has(x.n.props.style, /ctaWrapper$/)).n.props.style));
-    }, loaded));
+    // livio-plans-disable (merged 2026-12-07): the bar shows only while a subscription is for sale. The
+    // hooks are inert, so the plans the backend sent are handed in as the hook's first state
+    // (useMembershipPlans: plansData), found by the hook's name on the call stack.
+    const withPlans = (plans) => { let done = false; return (x) => {
+      if (!done && x === null && /useMembershipPlans/.test(new Error().stack)) { done = true; return { plans, entitlement: {} }; }
+      return loaded(x);
+    }; };
+    const SUBS = [{ product_id: 'b', tier: 'basic', rank: 2 }, { product_id: 's', tier: 'single', rank: 4 }];
+    const render = (win, ins, plans) => {
+      M.tObjects = { 'membership:plans.basic': { name: 'Basic', badge: '5', period: 'year', features: ['f'] } };
+      try { return quiet(() => screen(win, ins, () => walk(load('screens/ProfileScreen/MembershipPlansScreen').default({ route: { params: {} }, navigation: nav })), withPlans(plans))); }
+      finally { M.tObjects = undefined; }
+    };
+    const bar = (win, ins) => {
+      const all = render(win, ins, SUBS);
+      const cta = all.find((x) => x.n.props && has(x.n.props.style, /ctaWrapper$/));
+      assert.ok(cta, 'the "Continue with" bar while a subscription is for sale');
+      return quiet(() => screen(win, ins, () => pts(flat(cta.n.props.style))));
+    };
+    // only the one-off for sale: no bar, and the scroll takes the bottom inset instead
+    const onlySingle = render(...IPHONE_P, [{ product_id: 's', tier: 'single', rank: 4 }]);
+    assert.ok(!onlySingle.some((x) => x.n.props && has(x.n.props.style, /ctaWrapper$/)), 'no bar with nothing but the one-off');
+    const sc = onlySingle.find((x) => x.n.props && x.n.props.contentContainerStyle);
+    assert.strictEqual(quiet(() => screen(...IPHONE_P, () => pt(flat(sc.n.props.contentContainerStyle).paddingBottom))), SPACE.xl + 34);
     assert.deepStrictEqual(bar(...IPHONE_L), { paddingBottom: 21 + 20, paddingLeft: 79, paddingRight: 79 });
     assert.deepStrictEqual(bar(...IPHONE_P), { paddingBottom: 34 + 20, paddingLeft: 20, paddingRight: 20 });
     // the screen's SafeAreaView: never the bottom edge (in every orientation)

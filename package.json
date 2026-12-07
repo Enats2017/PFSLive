@@ -34,7 +34,8 @@
     "test:registration-flow": "tsc src/screens/EventDetails/registrationFlow.ts src/screens/EventDetails/registrationFlow.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --resolveJsonModule --outDir .cardtest && node .cardtest/screens/EventDetails/registrationFlow.test.js",
     "test:personal-events": "node tests/personal_events/app.test.js",
     "test:follow-audit": "node tests/follow/followAudit.test.js",
-    "test:results": "node tests/results/app.test.js"
+    "test:results": "node tests/results/app.test.js",
+    "test:plan-tiers": "tsc src/hooks/membershipPlanTiers.ts src/hooks/membershipPlanTiers.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .cardtest && node .cardtest/hooks/membershipPlanTiers.test.js"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
