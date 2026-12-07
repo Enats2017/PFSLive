@@ -17,76 +17,14 @@ module.exports = ({ M, load, test, SRC }) => {
     out.push(n); walk(n.children || [], out); return out;
   };
 
-  // ── 1. live races on Home's upcoming row ──────────────────────────────────
-  const withEvents = async (tabs, fn) => {
-    const ev = load('services/eventService').eventService;
-    const orig = ev.getEvents;
-    ev.getEvents = async () => ({ tabs });
-    try { return await fn(load('components/Home/IdleHome')); } finally { ev.getEvents = orig; }
-  };
-
-  test('IdleHome loader: an upcoming race the live tab calls live is tagged live; others untouched', async () => {
-    await withEvents({
-      live: [
-        { product_app_id: 2, event_status: 'live' },
-        { product_app_id: 3, event_status: 'upcoming' },
-        { product_app_id: 9, event_status: 'finished' },
-      ],
-      upcoming: [{ product_app_id: '2' }, { product_app_id: 3 }, { product_app_id: 4 }],
-    }, async (mod) => {
-      const out = await mod.loadUpcomingEvents(10);
-      assert.deepStrictEqual(out, [
-        { product_app_id: '2', event_status: 'live' }, // id type differs (string vs number) — still matched
-        { product_app_id: 3 },                          // live tab says 'upcoming' → no tag
-        { product_app_id: 4 },                          // not in the live window → no tag
-      ]);
-    });
-  });
-  test('…no live tab in the response → upcoming list returned as before; still capped at 5', async () => {
-    const up = [1, 2, 3, 4, 5, 6].map((id) => ({ product_app_id: id }));
-    await withEvents({ upcoming: up }, async (mod) => {
-      assert.deepStrictEqual(await mod.loadUpcomingEvents(10), up.slice(0, 5));
-    });
-    await withEvents({}, async (mod) => assert.deepStrictEqual(await mod.loadUpcomingEvents(10), []));
-  });
-  test('…the API input is not mutated (tagging copies the row)', async () => {
-    const row = { product_app_id: 2 };
-    await withEvents({ live: [{ product_app_id: 2, event_status: 'live' }], upcoming: [row] }, async (mod) => {
-      await mod.loadUpcomingEvents(10);
-      assert.deepStrictEqual(row, { product_app_id: 2 });
-    });
-  });
-
-  test('IdleHome (rendered): LIVE badge (lime, caps) on the live tile only', () => {
-    const prev = M.useStateMap;
-    M.useStateMap = (x) => (Array.isArray(x) && x.length === 0
-      ? [{ product_app_id: 2, name: 'Live one', event_status: 'live', race_date: '2026-11-13', city: 'Charleroi' },
-         { product_app_id: 4, name: 'Later one', race_date: '2026-11-20', city: 'Gent' }]
-      : x);
-    try {
-      const mod = load('components/Home/IdleHome');
-      const C = mod.IdleHome.type || mod.IdleHome;
-      const nodes = walk(C({}));
-      const tiles = nodes.filter((n) => n.props && typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button');
-      const badges = (tile) => walk(tile.children).filter((n) => n.props && n.props.label === 'livetracking:raceState_live');
-      // Only the 2 event tiles: the "Find a race" card was removed (client 2026-12-05)
-      assert.strictEqual(tiles.length, 2, '2 event tiles, no find-a-race');
-      assert.strictEqual(badges(tiles[0]).length, 1, 'live tile badged');
-      assert.strictEqual(badges(tiles[0])[0].props.tone, 'lime');
-      assert.strictEqual(badges(tiles[0])[0].props.caps, true);
-      assert.strictEqual(badges(tiles[1]).length, 0, 'upcoming tile not badged');
-    } finally { M.useStateMap = prev; }
-  });
-  test('IdleHome: no participant-only "No race coming up / Find a race" card on home (client 2026-12-05)', () => {
-    const src = read('components/Home/IdleHome.tsx');
-    assert.ok(!src.includes("t('readiness:idle.noRaceTitle')"), 'noRaceTitle card still rendered');
-    assert.ok(!src.includes("t('readiness:idle.findRace')"), 'Find a race button still rendered');
+  // ── 1. Home: no "upcoming events" module (client 2026-12-05 / 2026-12-06) ──
+  test('Home: no idle "Upcoming events" row and no "No race coming up / Find a race" card; the two choice buttons stay', () => {
+    const fs = require('fs'), path = require('path');
+    assert.ok(!fs.existsSync(path.join(SRC, 'components/Home/IdleHome.tsx')), 'IdleHome component removed');
     const home = read('screens/HomeScreen.tsx');
+    assert.ok(!home.includes('<IdleHome') && !/import { IdleHome }/.test(home), 'not imported / rendered on home');
+    for (const l of ['en', 'fr', 'nl']) assert.strictEqual(json(`i18n/Readiness/${l}.json`).idle, undefined, `${l}: idle texts gone`);
     assert.ok(home.includes("t('home:button.Participant')") && home.includes("t('home:button.Fan')"), 'the two choice buttons stay on home');
-  });
-  test('…badge label key exists in en / fr / nl livetracking', () => {
-    for (const l of ['en', 'fr', 'nl']) assert.ok(json(`i18n/livetracking/${l}.json`).raceState_live, l);
-    assert.ok(/useTranslation\(\['readiness', 'common', 'livetracking'\]\)/.test(read('components/Home/IdleHome.tsx')));
   });
 
   // ── 2. connect info quotes the real button label ─────────────────────────

@@ -468,7 +468,7 @@ const posts = (suffix) => M.api.posted.filter((p) => p.url.endsWith(suffix));
     const en = json('i18n/Readiness/en.json');
     const has = (k) => k.split('.').reduce((o, p) => (o && typeof o === 'object' ? o[p] : undefined), en) !== undefined;
     const files = ['screens/RaceReadyScreen.tsx', 'components/Home/ReadinessCard.tsx', 'components/Home/ShareTrackingLink.tsx',
-      'components/Home/PreRaceCountdown.tsx', 'components/Home/IdleHome.tsx', 'components/FollowNotificationPrompt.tsx',
+      'components/Home/PreRaceCountdown.tsx', 'components/FollowNotificationPrompt.tsx',
       'screens/SettingScreen/NotificationSettingsScreen.tsx', 'screens/SettingScreen/LiveTrackingSettingsScreen.tsx'];
     const missing = [];
     for (const f of files) for (const m of read(f).matchAll(/'readiness:([a-zA-Z0-9_.]+)'/g)) if (!has(m[1])) missing.push(`${f}: ${m[1]}`);

@@ -93,11 +93,5 @@
     "body": "We'll send you an alert at every checkpoint and at the finish.",
     "accept": "Turn on notifications",
     "dismiss": "Not now"
-  },
-  "idle": {
-    "noRaceTitle": "No race coming up",
-    "noRaceBody": "Connect your next race to track it live and let your family follow you.",
-    "findRace": "Find a race",
-    "upcomingEvents": "Upcoming events"
   }
 }

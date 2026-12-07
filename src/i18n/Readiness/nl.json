@@ -93,11 +93,5 @@
     "body": "We sturen je een melding bij elk checkpoint en aan de finish.",
     "accept": "Meldingen aanzetten",
     "dismiss": "Niet nu"
-  },
-  "idle": {
-    "noRaceTitle": "Geen wedstrijd gepland",
-    "noRaceBody": "Koppel je volgende wedstrijd om ze live te tracken en je familie je te laten volgen.",
-    "findRace": "Zoek een wedstrijd",
-    "upcomingEvents": "Komende evenementen"
   }
 }

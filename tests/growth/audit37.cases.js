@@ -76,13 +76,6 @@ module.exports = ({ test, SRC }) => {
     assert.ok(/width: '100%'/.test(av) && /height: '100%'/.test(av));
   });
 
-  test('Home idle "upcoming events" tiles: name 3 lines, meta pinned to the bottom (tiles stretch to one height)', () => {
-    assert.ok(/numberOfLines=\{3\}/.test(read('components/Home/IdleHome.tsx')));
-    const b = block(read('styles/readiness.styles.ts'), 'eventTileBody');
-    assert.ok(/flex: 1,/.test(b) && /justifyContent: 'space-between'/.test(b));
-  });
-
-  // ── profile ────────────────────────────────────────────────────────────
   test('profile: the tab pager measures its real width (onLayout — setContainerWidth was never called); item renderers re-run when the profile loads', () => {
     assert.ok(/onLayout=\{\(e\) => setContainerWidth\(e\.nativeEvent\.layout\.width\)\}/.test(read('screens/ProfileScreen/ProfileScreen.tsx')));
     // + trackedParticipantId since the 2026-11-26 audit (tracked card loses Edit/Delete)

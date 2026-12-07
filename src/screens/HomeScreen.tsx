@@ -51,7 +51,6 @@ import { syncFollowDataFromAPI, restoreFollowsWithoutToken, getFollowWriteSeq, a
 import { PreRaceCountdown, computeRaceStartMs, startMsFromServer, msUntilStart, formatTimeToStart } from '../components/Home/PreRaceCountdown';
 import { ReadinessCard } from '../components/Home/ReadinessCard';
 import { ShareTrackingLink } from '../components/Home/ShareTrackingLink';
-import { IdleHome } from '../components/Home/IdleHome';
 import { raceReadyService } from '../services/raceReadyService';
 import { readPrecise } from '../services/readinessService';
 import { locationPopupCopy } from '../utils/locationPopupCopy';
@@ -3632,8 +3631,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
           ) : (
             <>
-              {/* No upcoming race: IdleHome is rendered BELOW the existing
-                  "following live" section further down, so that entry point
+              {/* No upcoming race: the "following live" section further down
                   keeps its place under the hero. */}
               {/*homeData?.following_live_events && homeData.following_live_events.length > 0 && (
                 <FollowingLiveEventsSection
@@ -3683,9 +3681,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             />
           )}
 
-          {/* No upcoming race — most users, most of the time. After the live
-              section on purpose (it was right under the hero before). */}
-          {homeData && homeData.show_start_track !== 1 && !isGPSActive && <IdleHome />}
+          {/* ✅ The "Upcoming events" row (IdleHome) was removed (client,
+              2026-12-06): Home shows no event list; events are found through
+              the "I am a participant" / "I am a fan" buttons below. */}
         </View>
         {/* Bottom Buttons */}
         <View style={homeStyles.buttonContainer}>

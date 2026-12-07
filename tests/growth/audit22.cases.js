@@ -314,17 +314,6 @@ module.exports = function register({ M, load, test, SRC }) {
   test('DistanceTab: preselect re-armed when preselect_pov_id changes', () => {
     assert.ok(/useEffect\(\(\) => \{ preselectDoneRef\.current = false; \}, \[preselect_pov_id\]\);/.test(read('screens/EventDetails/DistanceTab.tsx')));
   });
-  test('IdleHome: upcoming events retried once after a failure; refetched on language change', async () => {
-    const ev = load('services/eventService').eventService;
-    let calls = 0;
-    ev.getEvents = async () => { if (++calls === 1) throw new Error('Network Error'); return { tabs: { upcoming: [{ product_app_id: 1 }] } }; };
-    const mod = load('components/Home/IdleHome');
-    assert.strictEqual(typeof mod.loadUpcomingEvents, 'function', 'loader exported');
-    assert.deepStrictEqual(await mod.loadUpcomingEvents(10), [{ product_app_id: 1 }]);
-    assert.strictEqual(calls, 2);
-    assert.ok(/\}, \[i18n\.language\]\);/.test(read('components/Home/IdleHome.tsx')));
-  });
-
   // ── 20. armed start expires ───────────────────────────────────────────
   test('pending start: armed time stored at every arm; return listener only starts within 15 min', () => {
     const s = read('screens/HomeScreen.tsx');

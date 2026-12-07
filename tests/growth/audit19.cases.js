@@ -95,8 +95,8 @@ module.exports = function register({ M, load, test, SRC }) {
     const perm = body.indexOf('if (!perms.foreground || !perms.background)');
     assert.ok(off > 0 && perm > 0 && off < perm, 'switch first');
   });
-  test('no "No race coming up" card over a running session', () => {
-    assert.ok(read('screens/HomeScreen.tsx').includes('homeData.show_start_track !== 1 && !isGPSActive && <IdleHome />'));
+  test('no "No race coming up" card over a running session (the idle home module is gone, client 2026-12-06)', () => {
+    assert.ok(!read('screens/HomeScreen.tsx').includes('<IdleHome'));
   });
 
   // ── readiness: precise location ──────────────────────────────────────

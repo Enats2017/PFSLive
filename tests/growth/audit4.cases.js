@@ -125,11 +125,11 @@ module.exports = function register({ M, load, test, SRC }) {
   });
 
   // ── Home + small things ───────────────────────────────────────────────
-  test('Home without a race: "following live" stays right under the hero, idle card after it', () => {
+  test('Home without a race: "following live" stays right under the hero; no idle "upcoming events" row (client 2026-12-06)', () => {
     const s = read('screens/HomeScreen.tsx');
     const live = s.indexOf('{homeData?.following_live_events && homeData.following_live_events.length > 0 && (\n            <FollowingLiveEventsSection'.replace(/\n/g, s.includes('\r\n') ? '\r\n' : '\n'));
-    const idle = s.indexOf('{homeData && homeData.show_start_track !== 1 && !isGPSActive && <IdleHome />}');
-    assert.ok(live > -1 && idle > -1 && idle > live, `live ${live} idle ${idle}`);
+    assert.ok(live > -1, `live ${live}`);
+    assert.ok(!s.includes('<IdleHome'), 'no IdleHome on home');
   });
   test('start funnel: every permission_result step carries the race id', () => {
     const s = read('screens/HomeScreen.tsx');

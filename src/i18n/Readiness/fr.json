@@ -93,11 +93,5 @@
     "body": "Nous vous envoyons une alerte à chaque point de contrôle et à l'arrivée.",
     "accept": "Activer les notifications",
     "dismiss": "Pas maintenant"
-  },
-  "idle": {
-    "noRaceTitle": "Aucune course à venir",
-    "noRaceBody": "Connectez votre prochaine course pour la suivre en direct et laisser vos proches vous suivre.",
-    "findRace": "Trouver une course",
-    "upcomingEvents": "Événements à venir"
   }
 }
