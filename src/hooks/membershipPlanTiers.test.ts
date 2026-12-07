@@ -61,7 +61,8 @@ test('the hook no longer falls back to PLAN_IDS', () => {
 });
 test('an empty catalog clears the price spinner', () => {
   const src = read('src/hooks/useMembershipplans.ts');
-  assert.ok(/plansData && productSkus\.length === 0\) setLoadingPrices\(false\)/.test(src), 'no empty-catalog guard');
+  // master's audit #9 effect: once the plans request settled with nothing to price, the spinner stops
+  assert.ok(/!loadingPlans && productSkus\.length === 0\) setLoadingPrices\(false\)/.test(src), 'no empty-catalog guard');
 });
 test('the CTA bar, the divider and the yearly note are gated on subscriptions', () => {
   const src = read('src/screens/ProfileScreen/MembershipPlansScreen.tsx');

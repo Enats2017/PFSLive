@@ -350,13 +350,6 @@ export function useMembershipPlans(): UseMembershipPlansResult {
     return null;
   }, []);
 
-  // Nothing to price: the catalog came back empty (every plan off sale).
-  // loadingPrices starts true and only the fetch below clears it, so without
-  // this the screen would show its full-page spinner for ever.
-  useEffect(() => {
-    if (plansData && productSkus.length === 0) setLoadingPrices(false);
-  }, [plansData, productSkus]);
-
   // ── Fetch StoreKit prices once connected + SKUs ready ──
   useEffect(() => {
     if (!connected || productSkus.length === 0) return;
