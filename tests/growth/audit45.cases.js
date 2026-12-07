@@ -270,14 +270,14 @@ module.exports = ({ M, load, test, SRC }) => {
     // livio-plans-disable (merged 2026-12-07): the bar shows only while a subscription is for sale. The
     // hooks are inert, so the plans the backend sent are handed in as the hook's first state
     // (useMembershipPlans: plansData), found by the hook's name on the call stack.
-    const withPlans = (plans) => { let done = false; return (x) => {
-      if (!done && x === null && /useMembershipPlans/.test(new Error().stack)) { done = true; return { plans, entitlement: {} }; }
+    const withPlans = (plans, entitlement = {}) => { let done = false; return (x) => {
+      if (!done && x === null && /useMembershipPlans/.test(new Error().stack)) { done = true; return { plans, entitlement }; }
       return loaded(x);
     }; };
     const SUBS = [{ product_id: 'b', tier: 'basic', rank: 2 }, { product_id: 's', tier: 'single', rank: 4 }];
-    const render = (win, ins, plans) => {
+    const render = (win, ins, plans, entitlement) => {
       M.tObjects = { 'membership:plans.basic': { name: 'Basic', badge: '5', period: 'year', features: ['f'] } };
-      try { return quiet(() => screen(win, ins, () => walk(load('screens/ProfileScreen/MembershipPlansScreen').default({ route: { params: {} }, navigation: nav })), withPlans(plans))); }
+      try { return quiet(() => screen(win, ins, () => walk(load('screens/ProfileScreen/MembershipPlansScreen').default({ route: { params: {} }, navigation: nav })), withPlans(plans, entitlement))); }
       finally { M.tObjects = undefined; }
     };
     const bar = (win, ins) => {
@@ -291,6 +291,15 @@ module.exports = ({ M, load, test, SRC }) => {
     assert.ok(!onlySingle.some((x) => x.n.props && has(x.n.props.style, /ctaWrapper$/)), 'no bar with nothing but the one-off');
     const sc = onlySingle.find((x) => x.n.props && x.n.props.contentContainerStyle);
     assert.strictEqual(quiet(() => screen(...IPHONE_P, () => pt(flat(sc.n.props.contentContainerStyle).paddingBottom))), SPACE.xl + 34);
+    // audit 2026-12-07: an EXISTING subscriber on the single-only screen still reads their sessions, can buy the
+    // one-off and restore; no subscription card, no divider, no yearly note
+    const sub = render(...IPHONE_P, [{ product_id: 's', tier: 'single', rank: 4 }],
+                       { has_membership: true, source: 'apple', status: 'active', tier: 'pro', sessions_remaining: 3 });
+    const txt = sub.flatMap((x) => (x.n.children || []).filter((c) => typeof c === 'string' || typeof c === 'number').map(String)).join(' | ');
+    assert.ok(txt.includes('membership:infoBanner.hasSessionsLeft'), 'sessions banner: ' + txt.slice(0, 300));
+    assert.ok(txt.includes('membership:activation.buy') && txt.includes('membership:restorePurchases'), 'buy one-off + restore');
+    assert.ok(!txt.includes('membership:activation.dividerLabel') && !txt.includes('membership:footerNote'), 'no divider / yearly note');
+    assert.ok(!sub.some((x) => x.n.props && has(x.n.props.style, /cardSelected$|cardUnselected$/)), 'no subscription card');
     assert.deepStrictEqual(bar(...IPHONE_L), { paddingBottom: 21 + 20, paddingLeft: 79, paddingRight: 79 });
     assert.deepStrictEqual(bar(...IPHONE_P), { paddingBottom: 34 + 20, paddingLeft: 20, paddingRight: 20 });
     // the screen's SafeAreaView: never the bottom edge (in every orientation)

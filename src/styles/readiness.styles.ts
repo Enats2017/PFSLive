@@ -1,8 +1,8 @@
 import { StyleSheet } from 'react-native';
 import { palette, space, radii, fonts, type, shadows, withAlpha } from './common.styles';
 
-// Get race-ready flow, home readiness card, notifications screen, follow
-// pre-prompt and the idle-home sections. Tokens only (design-audit).
+// Get race-ready flow, home readiness card, notifications screen and follow
+// pre-prompt. Tokens only (design-audit).
 export const readinessStyles = StyleSheet.create({
   // ── Get race-ready screen ────────────────────────────────────────────────
   screen: {
