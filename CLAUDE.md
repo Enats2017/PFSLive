@@ -120,3 +120,22 @@ No styling library. `src/styles/*.styles.ts` holds per-screen `StyleSheet` objec
 - Read the actual file before proposing changes.
 - Minimal targeted fixes, match existing conventions.
 - Flag anything unverified rather than stating it as certain.
+
+## Audit rule (every fix or new feature, without being asked)
+
+1. Make the change (A). Audit A: read the real code, find every caller and every flow it touches, do not assume.
+2. Every issue found: fix it with a test that FAILS on the old code and PASSES with the fix. Run the affected tests.
+3. Audit the fixes (B) again: a new round aimed at what the fixes changed and every flow they touch.
+   Issues -> fixes (C) -> audit C -> ... Repeat until a round finds nothing.
+   A fix to a fix is audited like any other fix. A round that only changes tests still re-runs those tests.
+4. A clean round on the LAST fixes is not the end: each round only looked at the previous round's fixes.
+   Do one FULL audit of the WHOLE change (the complete diff from the base branch to the tip, every file and
+   every flow it touches), by fresh auditors who did not see the earlier rounds.
+   Issues -> fix + fail-before/pass-after test -> back to step 3. Only a clean full audit ends the loop.
+5. Then run the full test suite once more, and only then call the work final (merge / push / deploy).
+
+Order: A -> audit A -> B -> audit B -> C -> audit C ... -> a round finds nothing
+       -> FULL audit of A+B+C (base..tip) -> clean -> full suite -> final.
+
+Report at the end: what changed, which flows each change touches, the fail-before / pass-after results per fix,
+what was found in each round, what was left and why.
