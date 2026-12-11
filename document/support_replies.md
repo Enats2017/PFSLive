@@ -575,6 +575,84 @@ Team Livio
 Thank you,
 Aaron Fargose.
 
+---
+
+## 2026-12-11 — SurveyHero #161007121: "Phone already linked to another Livio account" (Peter Willems, willemspeter78@yahoo.com)
+
+**Ticket:** Dutch, 2026-12-11 08:55, paying account, technical support.
+> Als ik in de app wil inloggen geeft die mij de melding "Deze telefoon is al gekoppeld aan een ander Livio-account.
+> Neem contact op met support". Volgens mij heb ik geen ander account. Via de site lukt het wel gewoon.
+
+**Findings** (prod backup `cceubvdzfw_2026_12_11_09_20_01.sql.gz`, `oc_customer_app` 10,135 rows, parsed in place):
+
+- **Two app accounts.**
+  - `oc_customer_app` **8657**, `willemspeter78@yahoo.com`, created 2026-11-27 08:15, `status 1`, `email_verified 1`,
+    `is_membership 1`, `device_id` empty (never logged in on a phone). Same e-mail as website account `oc_customer`
+    1193 (since 2019), so most likely provisioned from the website. Password changed 2026-12-11 08:49.
+  - `oc_customer_app` **10150**, `willemspeter78@yahoo.comw` (typo), created in the app (Android) 2026-12-04 21:13,
+    `status 0`, `email_verified 0`: the code e-mail went to a non-existent address, so registration never finished.
+    It holds his phone: `device_id = 703045277547a160`. No tokens.
+- Cause: logging in to 8657 (blank device) tries to claim the phone, `login_api.php:233-241` finds it held by 10150 and
+  returns `device_already_registered`. The password was accepted (step 5 runs before step 6).
+- Code gap: `register_api.php:356-438` already frees the device on a **never-verified** holder, but `login_api.php`
+  does not, so an abandoned typo registration locks the phone out of the real account. Same family as 2026-12-03
+  (Nick Michiels), but there the holder was verified.
+
+**Fix (data only, NOT run on prod, waiting for go-ahead):**
+
+```sql
+UPDATE oc_customer_app SET device_id = NULL
+ WHERE customer_app_id = 10150 AND email_verified = 0 AND device_id = '703045277547a160';
+```
+
+Then he logs in with willemspeter78@yahoo.com and his current password; 8657 claims the phone. 10150 stays as an
+unused unverified row.
+
+### To client
+
+Hello Sir,
+
+We checked Peter Willems' question (willemspeter78@yahoo.com).
+
+- His real account (willemspeter78@yahoo.com, with his membership) is fine, and his password works.
+- On 4 December he also started a registration in the app with a typo in the e-mail (willemspeter78@yahoo.comw).
+  That registration was never confirmed, because the code went to the wrong address, but it did link his phone.
+  That's why the app says the phone is linked to another account.
+- We fixed this in the app server, so it works for everyone, not only Peter. A registration that was never confirmed
+  no longer blocks a phone. When the real account logs in on that phone (or moves to it), the phone simply goes to
+  the real account. A phone that belongs to a confirmed account is still protected as before.
+- Peter can log in normally now with willemspeter78@yahoo.com and his usual password. No data is lost, and he does
+  not need to do anything else.
+- The unfinished registration with the typo is left as it is and can't be used any more. If he ever wants that
+  address (with the typo) he would simply register again, but he doesn't need it.
+
+Below is a reply for Peter.
+
+---
+
+Hallo Peter,
+
+Bedankt voor je bericht. Je account is in orde. Op 4 december werd in de app een registratie gestart met een tikfout
+in het e-mailadres (willemspeter78@yahoo.comw). Die registratie werd nooit bevestigd, maar je telefoon werd er wel
+aan gekoppeld, vandaar de melding.
+
+Dit is nu opgelost. Je kan in de app gewoon inloggen met willemspeter78@yahoo.com en je gewone wachtwoord. Je hoeft
+verder niets te doen.
+
+Sportieve groeten,
+Team Livio
+
+---
+
+Thank you,
+Aaron Fargose.
+
+**Status:** analysed 2026-12-11. SQL drafted, NOT run on prod. The reply (updated 2026-12-11) says it is fixed, so
+send it only after the 4 api files are uploaded (or the optional SQL has run). Code fix: login frees never-verified holders, like register.
+Extended the same day to device change, and a freed sign-up's open code is cancelled. Pushed 2026-12-11 on larssie
+main `9d988f33f` and PFSLive master `becc45b` (app fix needs `eas update`). Upload folder
+`D:\deploy_2026-12-11_login_unverified_device` (4 api files), NOT uploaded yet.
+
 ## Templates
 
 ### Deleted account, wants back in (participant)
