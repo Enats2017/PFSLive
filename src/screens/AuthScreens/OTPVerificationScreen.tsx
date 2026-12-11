@@ -335,9 +335,21 @@ const OTPVerificationScreen: React.FC<OTPVerificationScreenProps> = ({
           setError(t('otp:errors.tooManyAttempts'));
           showErrorToast(t('otp:errors.tooManyAttemptsTitle'), t('otp:errors.tooManyAttempts'));
           break;
-        case 'verification_token_invalid':
-          showErrorToast(t('otp:errors.tokenInvalidTitle'), t('otp:errors.tokenInvalid'));
+        case 'verification_token_invalid': {
+          // ✅ Same as verify (support 2026-12-11, A1): the server now also
+          // cancels the open code of a sign-up whose phone another account took,
+          // so a dead registration token is reachable from Resend. Keeping the
+          // stored entry made every login reopen this dead screen.
+          const key = otpTokenInvalidKey(purpose, errorCode) ?? 'tokenInvalid';
+          if (purpose === 'registration') await pendingOtpService.clear();
+          setError(t(`otp:errors.${key}`));
+          if (key === 'tokenInvalidMaybeVerified') {
+            Alert.alert(t('otp:errors.tokenInvalidTitle'), t(`otp:errors.${key}`));
+          } else {
+            showErrorToast(t('otp:errors.tokenInvalidTitle'), t(`otp:errors.${key}`));
+          }
           break;
+        }
         case 'otp_max_resends':
           // Resends are capped per request. Uncapped, they reset the wrong-code
           // counter and let a 6-digit code be brute-forced indefinitely.

@@ -341,6 +341,16 @@ test('a dead registration code clears the stored entry and says "register again"
   }
 });
 
+test('a dead registration token on RESEND also clears the stored entry, like verify (support 2026-12-11, A1)', () => {
+  // The server now cancels the open code of a sign-up whose phone another account took. Resend then answers
+  // verification_token_invalid; keeping the stored entry made every login reopen this dead screen.
+  const s = read('screens/AuthScreens/OTPVerificationScreen.tsx');
+  const r = between(s, 'const handleResend = useCallback(', 'return (');
+  const c = between(r, "case 'verification_token_invalid'", 'break;');
+  assert.ok(/otpTokenInvalidKey\(purpose, errorCode\)/.test(c), 'resend: same "maybe already verified / start again" text as verify');
+  assert.ok(/if \(purpose === 'registration'\) await pendingOtpService\.clear\(\)/.test(c), 'resend: registration entry not cleared');
+});
+
 test('pending-email "verify" sends ONLY the email and reports non-field failures as such (AUE)', () => {
   const s = read('screens/AuthScreens/EditProfileScreen.tsx');
   const h = between(s, 'const handleVerifyPending = useCallback(', 'const handleCancelPending');
