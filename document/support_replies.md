@@ -651,7 +651,8 @@ Aaron Fargose.
 send it only after the 4 api files are uploaded (or the optional SQL has run). Code fix: login frees never-verified holders, like register.
 Extended the same day to device change, and a freed sign-up's open code is cancelled. Pushed 2026-12-11 on larssie
 main `9d988f33f` and PFSLive master `becc45b` (app fix needs `eas update`). Upload folder
-`D:\deploy_2026-12-11_login_unverified_device` (4 api files), NOT uploaded yet.
+`D:\deploy_2026-12-11_login_unverified_device` (4 api files). DEPLOYED 2026-12-11: api files uploaded and eas
+update done, so the reply can be sent.
 
 ## Templates
 
