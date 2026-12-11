@@ -510,6 +510,71 @@ only after the SQL has run.
 
 ---
 
+## 2026-12-10 — SurveyHero #160947843: "Why my Livio live account banned?" (Meki Melese, mikolv2018@gmail.com)
+
+**Findings** (prod backup `cceubvdzfw_2026_12_10.sql.gz`, account tables imported into `db_larssie_live_1024`;
+whole dump also scanned for `mikolv` / `melese`):
+
+- **No account exists.** `mikolv2018@gmail.com` and the name Melese appear in **no table** of the 10 Dec backup:
+  not in `oc_customer_app` (10,087 rows, newest 2026-12-10 01:34), `oc_customer`, the GDPR tables, participants or
+  followers. So nothing was deleted or disabled. There was never an account with this address.
+- Livio has **no ban feature**. The only blocking states are `status != 1` ("Account disabled"), the device lock
+  (`device_not_allowed` / `device_already_registered`: "phone already linked to another account"), "Code blocked" /
+  "Too many attempts" on the OTP screen, and the API's IP rate limit. The participant most likely saw one of these.
+  The likeliest are the device lock (registered under another e-mail on this phone) or an OTP block (registration
+  never finished, so no row was created).
+- Re-checked on the 10:20 backup `cceubvdzfw_2026_12_10_10_20_01.sql.gz` (`oc_customer_app` 10,095 rows, newest
+  10:19:02, so it includes the 08:30 survey time). Still no `mikolv` / `melese` in any table, and no near-match in
+  `oc_customer_app` or `oc_customer`.
+- `register_api.php` inserts the row (unverified, `status 0`) **before** the e-mail code step, and no API code
+  deletes unverified rows (203 such rows are on prod). So he never got as far as an insert with this e-mail. The
+  only register failure before the insert that fits is `REGISTER FAIL device_already_registered`
+  (`register_api.php:372`): **his phone is already linked to another Livio account** under a different e-mail.
+- NOT checked: prod `api_logs_2026-12-*.txt` (not available locally). Grepping them for `mikolv2018` would show the
+  exact error.
+
+### To client
+
+Hello Sir,
+
+- I checked the live database (backups of 10 Dec 01:34 and 10:20, so after his message at 08:30) for
+  mikolv2018@gmail.com and the name Meki Melese.
+- There is no Livio account with this e-mail or name, not even an unfinished registration. So his account was not
+  banned, deleted or blocked. Livio has no "ban" feature.
+- In the app, a registration is saved as soon as he presses Register, before the e-mail code. Since nothing was
+  saved, the app refused his registration at the first step. The only reason that fits is "this phone is already
+  linked to another Livio account": he has most likely registered before on this phone with a different e-mail
+  address.
+- Once he tells us that other e-mail address (or sends a screenshot of the message), we can find that account and
+  either let him log in with it or release his phone so he can register with mikolv2018@gmail.com.
+
+Below is a reply for Meki Melese.
+
+---
+
+Hello Meki,
+
+Thank you for your message. Your account is not banned. Livio does not ban accounts.
+
+We checked, and there is no Livio account with the e-mail address mikolv2018@gmail.com. Most likely your phone is
+already linked to another Livio account, which you created earlier with a different e-mail address. Each phone can
+be linked to one Livio account only, so the app does not allow a new registration on it.
+
+Could you please reply with:
+
+1. Any other e-mail address you may have used for Livio, and
+2. A screenshot of the message you see in the app.
+
+You can also try to log in with that other e-mail address. If you do not remember the password, use "Forgot
+password" on the login screen.
+
+Sportively,
+Team Livio
+---
+
+Thank you,
+Aaron Fargose.
+
 ## Templates
 
 ### Deleted account, wants back in (participant)
