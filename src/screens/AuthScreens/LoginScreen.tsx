@@ -126,6 +126,10 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           // registration instead of a dead end (audit 2026-11-26, finding 3).
           // The server keeps the token until a new registration replaces it,
           // and Resend works on it, so an expired code is not a problem.
+          // Since 2026-12-11 the server also cancels it when another account
+          // takes this sign-up's phone (login / register / device change); the
+          // OTP screen then answers verification_token_invalid and clears the
+          // stored entry on verify AND resend, so this resume cannot loop.
           const email = formData.email.trim().toLowerCase();
           const pending = await pendingOtpService.getFor(email);
           // ✅ Alert, not a toast (layout audit 2026-11-26): the toast shows 2
