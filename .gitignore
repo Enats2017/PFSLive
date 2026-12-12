@@ -103,3 +103,4 @@ GoogleService-Info.plist
 
 # compiled output of `npm run test:activation` and `npm run test:card`
 .cardtest/
+.vscode/
