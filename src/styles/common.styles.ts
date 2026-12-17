@@ -136,11 +136,8 @@ export const mapColors = {
   follower: '#6366F1',     // was palette.navyLift  — indigo, YOUR own marker
   offline: '#94A3B8',      // was palette.textOnNavy — slate, a stale fix
 
-  // ── Static GPX route preview (RouteMap.tsx) ──
-  gpxRoute: '#E53935',        // was palette.danger
-  gpxRouteCasing: '#B71C1C',  // was mapColors.finish
-  gpxKmStroke: '#000000',     // was mapColors.checkpoint
-  gpxParticipant: '#4CAF50',  // was mapColors.start
+  // ✅ The gpx* tokens of the static GPX route preview went with RouteMap.tsx
+  // (2026-12-17): nothing imported that component.
 
   markerStroke: '#FFFFFF',
 } as const;

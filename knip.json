@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/**/*.test.ts",
+    "tests/**/*.test.js",
+    "tests/tracking/e2e_*_server.js",
+    "scripts/*.{mjs,cjs}"
+  ],
+  "ignoreDependencies": [
+    "@babel/core",
+    "expo-splash-screen",
+    "expo-system-ui",
+    "@react-navigation/routers",
+    "@turf/helpers",
+    "@turf/distance",
+    "@turf/bearing",
+    "@turf/nearest-point-on-line",
+    "@expo/config-plugins"
+  ],
+  "ignoreBinaries": [
+    "adb"
+  ]
+}

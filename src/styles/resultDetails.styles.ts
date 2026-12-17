@@ -470,9 +470,9 @@ export const resultInfoStyles = StyleSheet.create({
   },
 
   // ── Row / Col Layout ─────────────────────────────────────
-  // Shared by AwardsTab (3 uses) and RunnerInfoTab - keep it plain. The
-  // About tab's ruled variant is `statDividerRow` below; putting the border
-  // here drew three stray hairlines across the Awards tab.
+  // Used by RunnerInfoTab - keep it plain. The About tab's ruled variant is
+  // `statDividerRow` below; putting the border here drew stray hairlines
+  // across the rows of the (since removed, never mounted) Awards tab.
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -555,19 +555,6 @@ export const resultInfoStyles = StyleSheet.create({
   },
 
   // ── Misc ─────────────────────────────────────────────────
-  cornerBadge: {
-    backgroundColor: palette.navy,
-    alignSelf: "flex-start",
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderBottomRightRadius: 16,
-    marginBottom: space.md,
-  },
-  countryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
   flagEmoji: {
     fontFamily: fonts.body,
         fontSize: 20,
