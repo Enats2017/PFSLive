@@ -143,7 +143,7 @@ module.exports = ({ M, load, test, SRC }) => {
 
   test('result card repaints when the name / club / category change (memo compared only bib, status, …)', () => {
     const s = files['screens/ResultList/ResultCard.tsx'];
-    const cmp = s.slice(s.lastIndexOf('(prev'));
+    const cmp = s.slice(s.lastIndexOf('(prev, next)'));   // the memo comparator (a later '(prev' can be a call inside it)
     for (const k of ['name', 'club', 'category_name']) assert.ok(new RegExp('prev\\w*\\.item\\.' + k + ' === next\\w*\\.item\\.' + k).test(cmp), k);
   });
 

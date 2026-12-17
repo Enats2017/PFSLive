@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native'
 import { isNarrowWidth } from '../../utils/screenFit';
 import { useTranslation } from 'react-i18next';
 import { Participant } from '../../services/participantService';
+import { teamMembersLine, sameTeamMembers } from '../../utils/teamMembers';
 import { commonStyles, palette } from '../../styles/common.styles';
 import { favstyle } from '../../styles/favourite.style';
 import Entypo from '@expo/vector-icons/Entypo';
@@ -64,6 +65,16 @@ const ParticipantCard: React.FC<ParticipantCardProps> = React.memo(({
                         item.race_distance,
                     ].filter(Boolean).join(' · ')}
                 </Text>
+                {/* ✅ Teams (duo up to 5): `fullName` is the TEAM name. Search also
+                    finds a team by a member's name (participant_by_event_api), so
+                    the members are shown or a hit for "Manon" would read only
+                    "Family Closter". Empty for solo entrants: nothing renders. No line
+                    limit: the API caps a team at 5. */}
+                {teamMembersLine(item) ? (
+                    <Text style={favstyle.participantMeta}>
+                        {teamMembersLine(item)}
+                    </Text>
+                ) : null}
             </View>
             {/* ✅ View not TouchableOpacity — chevron is non-interactive */}
             <View style={favstyle.righticon}>
@@ -73,7 +84,11 @@ const ParticipantCard: React.FC<ParticipantCardProps> = React.memo(({
     );
 }, (prevProps, nextProps) =>
     prevProps.item.participant_app_id === nextProps.item.participant_app_id &&
-    prevProps.item.bib_number === nextProps.item.bib_number
+    prevProps.item.bib_number === nextProps.item.bib_number &&
+    sameTeamMembers(prevProps.item, nextProps.item) &&
+    // the TEAM name (a renamed team must not keep its old name)
+    prevProps.item.firstname === nextProps.item.firstname &&
+    prevProps.item.lastname === nextProps.item.lastname
 );
 
 ParticipantCard.displayName = 'ParticipantCard';

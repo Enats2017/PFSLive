@@ -35,6 +35,7 @@
     "test:personal-events": "node tests/personal_events/app.test.js",
     "test:follow-audit": "node tests/follow/followAudit.test.js",
     "test:results": "node tests/results/app.test.js",
+    "test:team-members": "node tests/results/team_members.test.js",
     "test:repo-hygiene": "node tests/repo_hygiene/hygiene.test.js",
     "test:plan-tiers": "tsc src/hooks/membershipPlanTiers.ts src/hooks/membershipPlanTiers.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .cardtest && node .cardtest/hooks/membershipPlanTiers.test.js"
   },

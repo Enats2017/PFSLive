@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { analyticsService } from '../../services/analyticsService';
 import { ANALYTICS_SCREENS, ANALYTICS_BUTTONS, ANALYTICS_PARAMS } from '../../constants/analyticsScreens';
 import { formatWave } from '../../utils/waveLabel';
+import { teamMembersLine, sameTeamMembers } from '../../utils/teamMembers';
 
 
 interface ParticipantCardProps {
@@ -82,13 +83,12 @@ const ParticipantCard: React.FC<ParticipantCardProps> = React.memo(({
   const waveLabel = formatWave(t('details:wave'), item.wave, item.race_distance);
 
 
-  // ✅ Duo teams. There is no is_duo flag anywhere — a team is simply an entrant
-  // RR sent member names for. Solo entrants get '', so this is false and nothing
-  // below renders, leaving their card byte-identical to before.
-  const isDuo = !!item.name_participant_1;
-  const teamMembers = isDuo
-    ? [item.name_participant_1, item.name_participant_2].filter(Boolean).join(' & ')
-    : '';
+  // ✅ Teams (duo up to 5, utils/teamMembers). There is no is_duo flag anywhere —
+  // a team is simply an entrant RR sent member names for. Solo entrants get '',
+  // so this is false and nothing below renders, leaving their card byte-identical
+  // to before.
+  const teamMembers = teamMembersLine(item);
+  const isDuo = teamMembers !== '';
 
   // Navigate to ResultDetails (race_result participants)
   const goToResults = () => {
@@ -193,9 +193,11 @@ const ParticipantCard: React.FC<ParticipantCardProps> = React.memo(({
               it on lastname), so this is who is actually in the team plus the
               category. One line joined with the same separator as the rows above,
               and unlabelled: the deck compacts related values rather than stacking
-              labelled rows, and under a team name these read unambiguously. */}
+              labelled rows, and under a team name these read unambiguously.
+              No line limit: the API caps a team at 5, and any line limit (2 on master, 4 tried) cut the last of
+              five long names plus the category at 320pt (full audit 2026-12-17). */}
           {isDuo && (
-            <Text style={detailsStyles.rowMeta} numberOfLines={2}>
+            <Text style={detailsStyles.rowMeta}>
               {[teamMembers, item.category_name].filter(Boolean).join(' \u00b7 ')}
             </Text>
           )}
@@ -253,7 +255,14 @@ const ParticipantCard: React.FC<ParticipantCardProps> = React.memo(({
     prevProps.isFollowed === nextProps.isFollowed &&
     prevProps.isLoading === nextProps.isLoading &&
     prevProps.password_protected === nextProps.password_protected &&
-    prevProps.showResults === nextProps.showResults 
+    prevProps.showResults === nextProps.showResults &&
+    // team line: members + category; the list refetches on focus and organisers
+    // fill members in after it is open
+    sameTeamMembers(prevProps.item, nextProps.item) &&
+    prevProps.item.category_name === nextProps.item.category_name &&
+    // the TEAM name (organisers rename teams; the list refetches on focus)
+    prevProps.item.firstname === nextProps.item.firstname &&
+    prevProps.item.lastname === nextProps.item.lastname
   );
 });
 

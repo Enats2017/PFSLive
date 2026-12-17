@@ -10,6 +10,7 @@ import { resultListStyle } from '../../styles/ResultList.styles';
 import { SvgUri } from 'react-native-svg';
 import { getImageUrl } from '../../constants/config';
 import { stripWavePrefix } from '../../utils/waveLabel';
+import { teamMembersLine } from '../../utils/teamMembers';
 
 interface RunnerInfoProps {
     runnerInfo?: RunnerInfo;
@@ -31,12 +32,11 @@ const RunnerInfoTab: React.FC<RunnerInfoProps> = ({ runnerInfo, raceInfo, showUt
     const { t } = useTranslation('resultdetails');
     const initials = getInitials(runnerInfo?.name);
 
-    // ✅ Duo teams. There is no is_duo flag — a team is simply an entrant RR sent
-    // member names for. Solo entrants get '', so teamMembers stays empty and the
-    // line below never renders, leaving their card exactly as before.
-    const teamMembers = runnerInfo?.name_participant_1
-        ? [runnerInfo.name_participant_1, runnerInfo.name_participant_2].filter(Boolean).join(' & ')
-        : '';
+    // ✅ Teams (duo up to 5, utils/teamMembers). There is no is_duo flag — a team
+    // is simply an entrant RR sent member names for. Solo entrants get '', so
+    // teamMembers stays empty and the line below never renders, leaving their
+    // card exactly as before.
+    const teamMembers = teamMembersLine(runnerInfo);
 
     // ✅ Check if UTMB index exists, is not empty, and is not 0
     const hasUtmbIndex = runnerInfo?.utmb_index &&
@@ -76,13 +76,13 @@ const RunnerInfoTab: React.FC<RunnerInfoProps> = ({ runnerInfo, raceInfo, showUt
                         {runnerInfo?.name ?? '—'}
                     </Text>
 
-                    {/* Duo teams: identityName above is the TEAM name, these are
-                        the two members. Unlabelled, matching ParticipantCard on
+                    {/* Teams (duo up to 5): identityName above is the TEAM name,
+                        these are its members (no line limit: the API caps a team at 5). Unlabelled, matching ParticipantCard on
                         this branch. Above identityRow, not inside it - that row
                         is flexDirection:'row' and would put the names on the
                         same line as the flag and country. */}
                     {teamMembers ? (
-                        <Text style={resultInfoStyles.identityTeam} numberOfLines={2}>
+                        <Text style={resultInfoStyles.identityTeam}>
                             {teamMembers}
                         </Text>
                     ) : null}
