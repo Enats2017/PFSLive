@@ -45,6 +45,14 @@
       "env": {
         "EXPO_PUBLIC_ENV": "production"
       }
+    },
+    "screenshots": {
+      "extends": "production",
+      "distribution": "internal",
+      "autoIncrement": false,
+      "ios": {
+        "simulator": true
+      }
     }
   },
   "submit": {
