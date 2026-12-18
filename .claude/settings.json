@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./node_modules/**)",
+      "Read(./ios/**)",
+      "Read(./android/**)",
+      "Read(./.expo/**)",
+      "Read(./dist/**)",
+      "Read(./package-lock.json)",
+      "Edit(./ios/**)",
+      "Edit(./android/**)",
+      "Edit(./.env)",
+      "Edit(./node_modules/**)"
+    ]
+  }
+}
