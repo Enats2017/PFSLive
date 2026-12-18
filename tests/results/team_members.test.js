@@ -200,7 +200,8 @@ function memberText(tree, line) {
     const s = H.source('screens/EventDetails/ParticipantResult.tsx');
     assert.ok(s.includes("from '../../utils/teamMembers'"), 'helper not imported');
     assert.ok(/teamMembersLine\(participant\)/.test(s), 'rows do not build the members line');
-    assert.ok(/<Text style=\{detailsStyles\.rowMeta\}>\s*\{teamMembersLine\(participant\)\}/.test(s), 'member line still line-limited');
+    assert.ok(/<Text style=\{detailsStyles\.rowMeta\}>\s*\{\[teamMembersLine\(participant\), participant\.category_name\]\.filter\(Boolean\)\.join\(' \\u00b7 '\)\}/.test(s),
+      'member line: not "members \u00b7 category" like the other cards, or line-limited');
   });
   results.push(await run('this is me'));
 

@@ -457,9 +457,10 @@ const ParticipantResult = () => {
               </Text>
               {/* ✅ Teams (duo up to 5): the name above is the TEAM name; search also
                   finds a team by a member's name, so show who is in it. Empty for
-                  solo entrants: nothing renders. No line limit: the API caps a team at 5. */}
+                  solo entrants: nothing renders. No line limit: the API caps a team at 5.
+                  "members · category" like every other participant card (audit 2026-12-18). */}
               {teamMembersLine(participant) ? (
-                <Text style={detailsStyles.rowMeta}>{teamMembersLine(participant)}</Text>
+                <Text style={detailsStyles.rowMeta}>{[teamMembersLine(participant), participant.category_name].filter(Boolean).join(' \u00b7 ')}</Text>
               ) : null}
               {/* City + country is one phrase: it wraps rather than being cut. */}
               <Text style={detailsStyles.rowMeta} numberOfLines={2}>
