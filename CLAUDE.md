@@ -9,6 +9,7 @@ Sibling projects, NOT in this repo: `livio_web` (Next.js follower webapp), `lars
 - Any fix or feature: risk rule under "Audit" below; risky changes follow `docs/audit-rounds.md`.
 - Any screen, style, layout or copy change: `docs/ui-rules.md`.
 - Verifying a change / writing test steps: `docs/testing.md`.
+- Tracking, finish detection, IAP or data-quirk work: `docs/domain-notes.md`.
 
 ## Commands
 ```bash
@@ -28,6 +29,8 @@ eas build --profile development|preview|production --platform android|ios
   `useFrameworks: "static"` via expo-build-properties). Check these before touching anything Firebase on iOS.
 - Any change to `app.config.js` or plugins needs `npm run prebuild` + native build, not a Metro reload.
 - New Architecture ON (Hermes).
+- EAS preview/production env vars come from the Expo dashboard, not `.env`. `runtimeVersion` = appVersion: an OTA
+  reaches only phones on the same `version` (publish once per live store version). The user runs deploys and `eas update`.
 - `.env` required (gitignored, read-denied): Mapbox tokens, API URL/image URL/token, `EXPO_PUBLIC_ENV`, Transistor
   licences. `EXPO_PUBLIC_ENV` != "production" = dev (cleartext, ATS, APNs env, `API_CONFIG.DEBUG`).
 

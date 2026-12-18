@@ -21,6 +21,17 @@
 - No ESLint, no Prettier, no device farm. Claude cannot run the app on a phone: device checks are done by a human.
   Never write "tested" for anything only reasoned about.
 
+- `test:all` recompiles the tracked files in `.cardtest/`: restore them with `git checkout -- .cardtest` before a
+  commit (never delete the folder).
+
+## No adb / emulator
+- Never drive adb or a local emulator (launching, tapping, screenshot loops): it burns the user's credits in minutes.
+  Check UI with the rendered-component harness (`tests/growth/harness.js`) and `scripts/text-width.cjs` (app fonts at
+  phone widths).
+- EAS cloud simulator only when the user asks for it: capped (`--max-duration-minutes 10 --max-idle-time-minutes 3`),
+  reuse a build with `--build-id`, stop it right away. Internal-distribution builds get the PREVIEW env (demo server).
+- Logged-in device tests need a test account: moving the user's own account to a new device has a 30-day cooldown.
+
 ## Proving a fix
 - Default: a test in the matching `tests/` suite (or a new suite + `test:<name>` script) that FAILS on the old code
   and PASSES with the fix. Show both runs.
