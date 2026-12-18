@@ -11,6 +11,7 @@
       "Read(./.expo/**)",
       "Read(./dist/**)",
       "Read(./package-lock.json)",
+      "Read(./.cardtest/**)",
       "Edit(./ios/**)",
       "Edit(./android/**)",
       "Edit(./.env)",

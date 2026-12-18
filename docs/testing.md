@@ -2,10 +2,22 @@
 
 ## What exists
 - `npx tsc --noEmit`: run after every change; a change is not done with type errors.
-- Test suites in `tests/<area>/` (tracking, results, follow, growth, i18n, personal_events, repo_hygiene,
-  ui_orientation), plain node, no Jest. Each has a `test:<name>` script in `package.json`; run the affected ones after
-  a change and all of them before calling work final. `tests/tracking/README.md` explains the tracking harness.
+- Test suites, plain node, no Jest, each a `test:<name>` script in `package.json`:
+  - `tests/<area>/` suites: tracking, results, team-members, follow-audit, growth, otp-sender (i18n), personal-events,
+    repo-hygiene, ui-orientation. `tests/tracking/README.md` explains the tracking harness.
+  - Co-located `src/**/<name>.test.ts` suites (compiled to `.cardtest/`): look for a `<file>.test.ts` next to the file
+    you change; its script is in `package.json`.
+- Run: `npm run test:all` (one PASS/FAIL line each, output only for failures) or
+  `npm run test:all -- <words>` for the affected ones. Affected after every change; all before calling a RISKY change
+  final (CLAUDE.md "Audit").
 - Pre-existing failures: note them (with the failing line) before your change, so they are not mistaken for new ones.
+  Known as of 2026-12-18 (`npm run test:all` on master 813943d, 22/23 passed; fix/team-members-5 adds test:team-members):
+  - `test:growth` 581 passed, 1 failed: `FAIL app.config.js: the OTA runtime is the live store version 1.0.9
+    (runtimeVersion policy appVersion)`. Expected since `version` became 1.0.10 for the store release (f273648);
+    update the test once 1.0.10 is the live store version.
+  - Not a test, for reference: `npm run design-check` stops at `design-report --strict`: 4 inline-style findings in
+    `src/screens/LiveTrackingScreen.tsx` (paddingHorizontal 10 x2, marginVertical 6, radius 8). design-audit, i18n
+    and tsc pass.
 - No ESLint, no Prettier, no device farm. Claude cannot run the app on a phone: device checks are done by a human.
   Never write "tested" for anything only reasoned about.
 

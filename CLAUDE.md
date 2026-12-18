@@ -17,7 +17,7 @@ npm run android | ios     # expo run:android / run:ios
 npm run prebuild          # generate-assets + expo prebuild --clean (regenerates ios/ and android/)
 npm run generate-assets   # icons/splash from assets/livio_logo.png via sharp
 npx tsc --noEmit          # type check (no ESLint, no Prettier)
-npm run test:<name>       # plain-node test suites in tests/ (all listed in package.json "scripts", e.g. test:tracking)
+npm run test:all [-- words]  # every test:* suite (or matching ones): PASS/FAIL per suite, output only for failures
 eas build --profile development|preview|production --platform android|ios
 ```
 
@@ -95,6 +95,7 @@ New namespace: folder + 3 files, import all three, add to each language block in
   a fail-before/pass-after test in `tests/` where a harness can cover it, `npx tsc --noEmit` + the affected
   `test:*` suites, give device test steps. Done.
 - **Risky:** `gpsService` / `locationService` / `locationQueueService`, HomeScreen tracking timers, AsyncStorage key
-  changes, auth/tokenService, push, `App.tsx` error handler, `app.config.js` / plugins, anything shipping in a store
+  changes, auth/tokenService, push, IAP / membership plans (`iapPurchaseFlow`, `membershipPlanTiers`), `App.tsx`
+  error handler, `app.config.js` / plugins, anything shipping in a store
   build → full loop in `docs/audit-rounds.md`.
 - Unsure which → ask me first.
