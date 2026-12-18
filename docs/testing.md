@@ -4,7 +4,7 @@
 - `npx tsc --noEmit`: run after every change; a change is not done with type errors.
 - Test suites, plain node, no Jest, each a `test:<name>` script in `package.json`:
   - `tests/<area>/` suites: tracking, results, team-members, follow-audit, growth, otp-sender (i18n), personal-events,
-    repo-hygiene, ui-orientation. `tests/tracking/README.md` explains the tracking harness.
+    repo-hygiene, ui-orientation, sessions-plural (i18n). `tests/tracking/README.md` explains the tracking harness.
   - Co-located `src/**/<name>.test.ts` suites (compiled to `.cardtest/`): look for a `<file>.test.ts` next to the file
     you change; its script is in `package.json`.
 - Run: `npm run test:all` (one PASS/FAIL line each, output only for failures) or

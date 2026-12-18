@@ -85,7 +85,10 @@ test('no new text: the screen asks only for keys that already exist', () => {
     assert.ok(v !== undefined, `unknown key membership:${k}`);
   }
 });
-test('no i18n file differs from master (git)', () => {
+// "Change no text": no EXISTING string differs from master or is gone. Added keys are allowed
+// (2026-12-18: hasSessionsLeft_one / _other, the singular for "1 session"); the old check
+// refused any i18n diff, which failed every later branch that adds copy.
+test('no existing i18n string differs from master (git); added keys are allowed', () => {
   let out = '';
   try {
     out = execSync('git diff --name-only master -- src/i18n', { cwd: root, encoding: 'utf8' });
@@ -93,7 +96,21 @@ test('no i18n file differs from master (git)', () => {
     // no git here (e.g. a copied tree): nothing to compare against
     return;
   }
-  assert.strictEqual(out.trim(), '', 'changed: ' + out.trim());
+  const flatten = (o: any, pre = '', acc: Record<string, string> = {}) => {
+    for (const [k, v] of Object.entries(o || {})) {
+      if (v && typeof v === 'object') flatten(v, pre + k + '.', acc); else acc[pre + k] = String(v);
+    }
+    return acc;
+  };
+  const changed: string[] = [];
+  for (const f of out.split(/\r?\n/).map((x) => x.trim()).filter((x) => x.endsWith('.json'))) {
+    let before: Record<string, string> = {};
+    try { before = flatten(JSON.parse(execSync(`git show master:${f}`, { cwd: root, encoding: 'utf8' }).replace(/^\uFEFF/, ''))); }
+    catch (e) { continue; }   // a file new on this branch: only additions
+    const now = flatten(JSON.parse(read(f).replace(/^\uFEFF/, '')));
+    for (const [k, v] of Object.entries(before)) if (now[k] !== v) changed.push(`${f}: ${k}`);
+  }
+  assert.deepStrictEqual(changed, []);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
