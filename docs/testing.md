@@ -21,8 +21,6 @@
 - No ESLint, no Prettier, no device farm. Claude cannot run the app on a phone: device checks are done by a human.
   Never write "tested" for anything only reasoned about.
 
-- `test:all` recompiles the tracked files in `.cardtest/`: restore them with `git checkout -- .cardtest` before a
-  commit (never delete the folder).
 
 ## No adb / emulator
 - Never drive adb or a local emulator (launching, tapping, screenshot loops): it burns the user's credits in minutes.
