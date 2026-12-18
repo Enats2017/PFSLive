@@ -123,7 +123,7 @@ module.exports = ({ test, SRC }) => {
       // each count is its own item in a wrapping row — the row wraps, the item never needs "…"
       'components/ProfileCard.tsx:90', 'components/ProfileCard.tsx:98', 'components/ProfileCard.tsx:112',
       // nation · age under the favourite's name (the name / bib lines take 2 since the full audit)
-      'screens/FavouriteScreen/FavouriteCard.tsx:157',
+      'screens/FavouriteScreen/FavouriteCard.tsx:168',
       // one line that SHRINKS to fit (adjustsFontSizeToFit), never "…": tab pills, the distance figure
       'screens/FollowerEventList/FollowerEvent.tsx:437', 'screens/ParticipantEvent/ParticipantEvent.tsx:395',
       'screens/HomeScreen.tsx:3405',   // the distance figure (moved down by the 2026-11-26 Home changes)

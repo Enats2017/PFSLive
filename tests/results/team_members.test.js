@@ -12,6 +12,8 @@
 //   3. "/" placeholders from an older API answer are not shown          (old: "A & /" - FAILS)
 //   4. the member line has no line limit (was 2: five names cut off)   (old: 2 - FAILS)
 //   5. result cards repaint when a member is filled in later            (old: Before/Live never, Card 3..5 never - FAILS)
+//   6. (2026-12-18 developer test) the followed-athletes card shows the members, and the
+//      search cards show the team category beside them like Event Details (old: FAILS)
 const assert = require('assert');
 const H = require('./harness');
 const { mockModule, load, exists, test, run, textOf, findEl } = H;
@@ -38,6 +40,16 @@ const participantItem = (names) => ({
 const R = require('react');
 R.memo = (c, cmp) => { c.__cmp = cmp; return c; };
 
+// get_favourite_api.php row (followed athletes, Favourites tab), team name in `name`.
+const favouriteItem = (names) => ({
+  bib_number: '242', firstname: 'Family Five', lastname: '', name: 'Family Five', club: '', gender: '', nation: 'Belgique',
+  nation_code: 'BE', nation_flag: '', age: '', position: '', participant_status: 'not_started', has_started: false, time: '',
+  diff: '', category_name: 'TEAM', category_rank: '', finish_rank_gender: '', finish_rank_agegroup: '', last_cp_distance: '',
+  checkpoints: NO_CPS, previous_cp: null, next_cp: null, distance_name: '70km', product_option_value_app_id: 132, sort_order: 1,
+  race_status: 'not_started', finish_time: '', profile_picture: '', live_tracking_activated: 0, participant_app_id: null,
+  customer_app_id: null, password_protected: 0, source: 'race_result', ...team(names),
+});
+
 function stubStyles() {
   const anyStyle = new Proxy({}, { get: () => ({}) });
   const stub = { commonStyles: anyStyle, resultListStyle: anyStyle, detailsStyles: anyStyle, resultInfoStyles: anyStyle,
@@ -57,11 +69,13 @@ const CARDS = {
   SearchResultCard: { rel: 'screens/ResultList/ParticipantCard', participant: true, props: (item) => ({ item, product_app_id: 28, product_option_value_app_id: 132, raceStatus: 'not_started' }) },
   // Favourites "All participants" search: same endpoint, same member search (full audit).
   AllParticipantCard: { rel: 'screens/FavouriteScreen/AllParticipantCard', participant: true, props: (item) => ({ item, product_app_id: 28, isFollowed: false, isLoading: false, onToggleFollow() {} }) },
+  // Favourites "Athletes you are following in this race" (2026-12-18 developer test: team name only).
+  FavouriteCard: { rel: 'screens/FavouriteScreen/FavouriteCard', favourite: true, props: (item) => ({ item, product_app_id: 28, isFollowed: true, isLoading: false, onToggleFollow() {} }) },
   RunnerInfoTab: { rel: 'screens/ResultDetailsScreen/RunnerInfoTab', runner: true, props: (item) => ({ runnerInfo: { bib: '242', name: 'Family Five', nation: 'BEL', nation_code: 'BE', nation_flag: '', ...item }, raceInfo: {}, showUtmbIndex: false }) },
 };
 function itemFor(key, names) {
   const c = CARDS[key];
-  return c.participant ? participantItem(names) : (c.runner ? team(names) : resultItem(names));
+  return c.participant ? participantItem(names) : (c.favourite ? favouriteItem(names) : (c.runner ? team(names) : resultItem(names)));
 }
 function render(key, names) {
   stubStyles();
@@ -133,7 +147,7 @@ function memberText(tree, line) {
   }
   results.push(await run('cards'));
 
-  for (const key of ['ResultCard', 'ResultCardBeforeRace', 'ResultCardLive', 'ParticipantCard', 'SearchResultCard', 'AllParticipantCard']) {
+  for (const key of ['ResultCard', 'ResultCardBeforeRace', 'ResultCardLive', 'ParticipantCard', 'SearchResultCard', 'AllParticipantCard', 'FavouriteCard']) {
     test(`${key}: repaints when member 3 is filled in after the list is open`, () => {
       const { Comp } = render(key, FIVE);
       const cmp = Comp.__cmp;
@@ -149,6 +163,26 @@ function memberText(tree, line) {
     const { Comp } = render('ParticipantCard', FIVE);
     const props = (cat) => CARDS.ParticipantCard.props({ ...participantItem(FIVE), category_name: cat });
     assert.strictEqual(Comp.__cmp(props(''), props('TEAM')), false, 'stale "A, B … " line without the category');
+  });
+  // 2026-12-18 developer test: the search cards (Results and Favourites) showed the members
+  // without the TEAM category that Event Details shows; the followed card showed neither.
+  // Same line as Event Details: members, then the category, joined with " · ".
+  for (const key of ['ParticipantCard', 'SearchResultCard', 'AllParticipantCard', 'FavouriteCard']) {
+    test(`${key}: the team line carries the category beside the members (as Event Details)`, () => {
+      const { text } = render(key, ['Hal Theta', 'Ivy Iota']);
+      assert.ok(text.includes('Hal Theta & Ivy Iota \u00b7 TEAM'), `no "members · TEAM" line in: ${text}`);
+    });
+    test(`${key}: repaints when the category on the team line is filled in later`, () => {
+      const { Comp } = render(key, FIVE);
+      const props = (cat) => CARDS[key].props({ ...itemFor(key, FIVE), category_name: cat });
+      assert.strictEqual(Comp.__cmp(props(''), props('TEAM')), false, 'stale line without the category');
+    });
+  }
+  test('FavouriteCard: repaints when the organiser renames the team (name)', () => {
+    const { Comp } = render('FavouriteCard', FIVE);
+    const a = CARDS.FavouriteCard.props(favouriteItem(FIVE));
+    const b = CARDS.FavouriteCard.props({ ...favouriteItem(FIVE), name: 'Team Five' });
+    assert.strictEqual(Comp.__cmp(a, b), false, 'old team name stays on screen');
   });
   for (const key of ['ParticipantCard', 'SearchResultCard', 'AllParticipantCard']) {
     test(`${key}: repaints when the organiser renames the team (lastname)`, () => {

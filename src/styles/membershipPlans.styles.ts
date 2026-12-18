@@ -228,6 +228,12 @@ export const membershipPlansStyle = StyleSheet.create({
         borderColor: COLORS.border,
         padding: space.lg,
     },
+    // Only the one-off for sale (no divider above it): the same gap under the
+    // banner as a plan card (card marginTop). With subscriptions the divider's
+    // own margins space it, so this is not applied there.
+    activationCardAlone: {
+        marginTop: space.lg,
+    },
     activationTopRow: {
         flexDirection: 'row',
         alignItems: 'center',

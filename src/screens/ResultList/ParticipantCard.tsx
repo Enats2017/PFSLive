@@ -68,11 +68,12 @@ const ParticipantCard: React.FC<ParticipantCardProps> = React.memo(({
                 {/* ✅ Teams (duo up to 5): `fullName` is the TEAM name. Search also
                     finds a team by a member's name (participant_by_event_api), so
                     the members are shown or a hit for "Manon" would read only
-                    "Family Closter". Empty for solo entrants: nothing renders. No line
+                    "Family Closter". Then the category, as Event Details does (2026-12-18
+                    developer test). Empty for solo entrants: nothing renders. No line
                     limit: the API caps a team at 5. */}
                 {teamMembersLine(item) ? (
                     <Text style={favstyle.participantMeta}>
-                        {teamMembersLine(item)}
+                        {[teamMembersLine(item), item.category_name].filter(Boolean).join(' \u00b7 ')}
                     </Text>
                 ) : null}
             </View>
@@ -86,6 +87,7 @@ const ParticipantCard: React.FC<ParticipantCardProps> = React.memo(({
     prevProps.item.participant_app_id === nextProps.item.participant_app_id &&
     prevProps.item.bib_number === nextProps.item.bib_number &&
     sameTeamMembers(prevProps.item, nextProps.item) &&
+    prevProps.item.category_name === nextProps.item.category_name &&
     // the TEAM name (a renamed team must not keep its old name)
     prevProps.item.firstname === nextProps.item.firstname &&
     prevProps.item.lastname === nextProps.item.lastname

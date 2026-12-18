@@ -309,6 +309,33 @@ module.exports = ({ M, load, test, SRC }) => {
     }
   });
 
+  // 2026-12-18 developer report (screenshot, iOS): only the one-off for sale, the "Single activation" card sat
+  // flush under the "You have 1 sessions remaining" banner. Its gap came only from the divider, which is drawn
+  // only while a subscription is for sale. Same 16pt gap as the banner -> plan card (card marginTop space.lg).
+  test('membership, only the one-off for sale (rendered): the activation card sits space.lg (16) under the sessions banner, the plan cards\' gap; with subscriptions the divider keeps the gap and the card adds none', () => {
+    const withPlans = (plans, entitlement = {}) => { let done = false; return (x) => {
+      if (!done && x === null && /useMembershipPlans/.test(new Error().stack)) { done = true; return { plans, entitlement }; }
+      return loaded(x);
+    }; };
+    const render = (plans) => {
+      M.tObjects = { 'membership:plans.basic': { name: 'Basic', badge: '5', period: 'year', features: ['f'] } };
+      try { return quiet(() => screen(...IPHONE_P, () => walk(load('screens/ProfileScreen/MembershipPlansScreen').default({ route: { params: {} }, navigation: nav })),
+        withPlans(plans, { has_membership: true, source: 'apple', status: 'active', tier: 'single', sessions_remaining: 1 }))); }
+      finally { M.tObjects = undefined; }
+    };
+    // named styles reach the harness as names: the gap is the marginTop of the named styles the card carries
+    const st = read('styles/membershipPlans.styles.ts');
+    const cardTop = (all) => {
+      const card = all.find((x) => x.n.props && has(x.n.props.style, /activationCard$/));
+      assert.ok(card, 'the activation card');
+      return names(card.n.props.style).map((nm) => nm.replace(/^.*\./, ''))
+        .reduce((sum, nm) => sum + (num(block(st, nm), 'marginTop') || 0), 0);
+    };
+    assert.strictEqual(num(block(st, 'card'), 'marginTop'), SPACE.lg, 'plan card gap');
+    assert.strictEqual(cardTop(render([{ product_id: 's', tier: 'single', rank: 4 }])), SPACE.lg, 'one-off only: gap under the banner');
+    assert.strictEqual(cardTop(render([{ product_id: 'b', tier: 'basic', rank: 2 }, { product_id: 's', tier: 'single', rank: 4 }])), 0, 'with subscriptions the divider gives the gap');
+  });
+
   test('athlete suggestions (rendered): in landscape the list ends 16pt under the last name (90 of its 260pt were blank, over the keyboard); portrait 90 as before', () => {
     const Dd = load('components/AthleteSuggestionDropdown').default;
     const pad = (win, ins) => screen(win, ins, () => {
