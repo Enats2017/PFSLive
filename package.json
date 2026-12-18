@@ -17,6 +17,7 @@
     "data-check": "node scripts/data-loss-check.mjs",
     "test:card": "tsc src/screens/ProfileScreen/profileCard.ts src/screens/ProfileScreen/profileCard.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .cardtest && node .cardtest/screens/ProfileScreen/profileCard.test.js",
     "test:free-tracking-status": "tsc src/screens/EventDetails/freeTrackingStatus.ts src/screens/EventDetails/freeTrackingStatus.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --resolveJsonModule --outDir .cardtest && node .cardtest/screens/EventDetails/freeTrackingStatus.test.js",
+    "test:all": "node scripts/run-tests.mjs",
     "test:tracking": "node tests/tracking/app.test.js",
     "test:growth": "node tests/growth/app.test.js",
     "test:activation": "tsc src/screens/ProfileScreen/activationCard.ts src/screens/ProfileScreen/activationCard.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .cardtest && node .cardtest/screens/ProfileScreen/activationCard.test.js",
@@ -36,6 +37,7 @@
     "test:follow-audit": "node tests/follow/followAudit.test.js",
     "test:results": "node tests/results/app.test.js",
     "test:repo-hygiene": "node tests/repo_hygiene/hygiene.test.js",
+    "test:ui-orientation": "node tests/ui_orientation/group1.test.js && node tests/ui_orientation/group2.test.js",
     "test:plan-tiers": "tsc src/hooks/membershipPlanTiers.ts src/hooks/membershipPlanTiers.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .cardtest && node .cardtest/hooks/membershipPlanTiers.test.js"
   },
   "dependencies": {
