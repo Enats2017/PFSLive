@@ -16,26 +16,20 @@ export const formatEventDate = (dateString: string, t: TFunction): string => {
     // Parse the date string
     let date: Date;
     
-    // Handle different date formats
-    if (dateString.includes('-')) {
-      // Format: "2026-01-15" or "15-01-2026"
-      const parts = dateString.split('-');
-      if (parts[0].length === 4) {
-        // YYYY-MM-DD
-        date = new Date(dateString);
-      } else {
-        // DD-MM-YYYY
-        date = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-      }
-    } else if (dateString.includes('/')) {
-      // Format: "15/01/2026" or "2026/01/15"
-      const parts = dateString.split('/');
-      if (parts[0].length === 4) {
-        // YYYY/MM/DD
-        date = new Date(`${parts[0]}-${parts[1]}-${parts[2]}`);
-      } else {
-        // DD/MM/YYYY
-        date = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+    // ✅ 2026-12-19: numeric dates are built from their parts in LOCAL time. new Date("2026-12-27")
+    // is UTC midnight, and getDate() below is local: a phone west of UTC (the Americas; the EAS
+    // iOS simulator) showed event 28 as "26 December 2026". A race date is a calendar day, never
+    // an instant. Impossible parts ("2026-13-45") still come back unchanged, as before.
+    const numeric = dateString.trim().match(/^(\d{1,4})[-/](\d{1,2})[-/](\d{1,4})/);
+    if (numeric) {
+      // "2026-01-15" / "2026/01/15" (year first) or "15-01-2026" / "15/01/2026" (day first)
+      const yearFirst = numeric[1].length === 4;
+      const y = Number(yearFirst ? numeric[1] : numeric[3]);
+      const mo = Number(numeric[2]);
+      const d = Number(yearFirst ? numeric[3] : numeric[1]);
+      date = new Date(y, mo - 1, d);
+      if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) {
+        return dateString;   // not a real day (month 13, 31 February, ...)
       }
     } else {
       // "25 September 2026" — the API's English 'd F Y' (race_date_formatted).
