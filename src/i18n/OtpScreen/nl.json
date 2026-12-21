@@ -18,7 +18,7 @@
     "expiredTitle": "Code Verlopen",
     "expired": "Deze verificatiecode is verlopen. Vraag een nieuwe aan.",
     "tooManyAttemptsTitle": "Te Veel Pogingen",
-    "tooManyAttempts": "U heeft het maximale aantal pogingen overschreden. Probeer het later opnieuw of vraag een nieuwe code aan.",
+    "tooManyAttempts": "Te veel foute codes. Voor uw veiligheid kunt u het na 24 uur opnieuw proberen.",
     "tokenInvalidTitle": "Ongeldige Verificatielink",
     "tokenInvalid": "Deze verificatielink is ongeldig of verlopen. Registreer opnieuw.",
     "tokenInvalidMaybeVerified": "Deze code kan niet meer gebruikt worden. Hebt u deze stap al voltooid? Meld u dan gewoon aan met uw e-mailadres en wachtwoord. Begin anders opnieuw.",

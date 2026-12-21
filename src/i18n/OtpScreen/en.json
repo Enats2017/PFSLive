@@ -18,7 +18,7 @@
     "expiredTitle": "Code expired",
     "expired": "This verification code has expired. Please request a new one.",
     "tooManyAttemptsTitle": "Too many attempts",
-    "tooManyAttempts": "You've exceeded the maximum number of attempts. Please try again later or request a new code.",
+    "tooManyAttempts": "Too many wrong codes. For your security, please try again after 24 hours.",
     "tokenInvalidTitle": "Invalid verification link",
     "tokenInvalid": "This verification link is invalid or has expired. Please register again.",
     "tokenInvalidMaybeVerified": "This code can no longer be used. If you already completed this step, simply log in with your email and password. Otherwise, start again.",

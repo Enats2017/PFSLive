@@ -69,16 +69,18 @@ export function otpTokenInvalidKey(purpose: OtpPurposeLike, code: string): strin
 
 /**
  * ✅ A registration code that can never be used again (second audit, AUB):
- * too many wrong codes or resends. The way forward is a new sign-up with the
- * same email (register_api keeps nothing in the way of that), so the stored
- * "resume this registration" entry must go and the copy must say so. Other
- * purposes keep their own messages.
+ * too many wrong codes or resends. The stored "resume this registration" entry
+ * must go and the copy must say what to do next. Other purposes keep their own
+ * messages.
+ *  - too many resends: a new sign-up with the same email.
+ *  - too many WRONG CODES (api audit 2026-12-21): the server locks the address for
+ *    24 h and answers a new sign-up "otp_sent" without a mail, so "register again"
+ *    would leave the user waiting for a code that never comes: say 24 hours.
  */
 export function otpDeadEndKey(purpose: OtpPurposeLike, code: string): string | null {
   if (purpose !== 'registration') return null;
-  return code === 'otp_max_attempts' || code === 'otp_too_many_attempts' || code === 'otp_max_resends'
-    ? 'registerAgain'
-    : null;
+  if (code === 'otp_max_attempts' || code === 'otp_too_many_attempts') return 'tooManyAttempts';
+  return code === 'otp_max_resends' ? 'registerAgain' : null;
 }
 
 /**

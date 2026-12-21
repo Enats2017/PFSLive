@@ -25,7 +25,7 @@
   },
   "otpStep": {
     "title": "Controleer uw e-mail",
-    "subtitle": "We hebben een 6-cijferige code verzonden naar",
+    "subtitle": "Als dit e-mailadres een account heeft, hebben we een 6-cijferige code verzonden naar",
     "resendOtp": "OTP opnieuw verzenden",
     "resendIn": "Opnieuw verzenden over 0:{{seconds}}",
     "changeEmail": "E-mail wijzigen"
