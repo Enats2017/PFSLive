@@ -12,6 +12,7 @@ import { FavouriteItem, FavouriteCheckpoint } from '../../services/favourites';
 import { formatClockTime } from '../../utils/timeFormat';
 import { favouriteRunnerStatus } from './favouriteStatus';
 import { isNarrowWidth } from '../../utils/screenFit';
+import { teamMembersLine, sameTeamMembers } from '../../utils/teamMembers';
 
 const getStatusColors = (status: string) => {
     switch (status) {
@@ -149,6 +150,16 @@ const FavouriteCard: React.FC<FavouriteCardProps> = ({
                                   item.distance_name]
                                     .filter(Boolean).join(' · ')}
                             </Text>
+                            {/* ✅ Teams (duo up to 5): `fullName` is the TEAM name; the members
+                                and the category follow as on Event Details (2026-12-18
+                                developer test: followed teams showed the team name only).
+                                Empty for solo entrants: nothing renders. No line limit:
+                                the API caps a team at 5. */}
+                            {teamMembersLine(item) ? (
+                                <Text style={[favstyle.nationText, favstyle.metaLine]}>
+                                    {[teamMembersLine(item), item.category_name].filter(Boolean).join(' · ')}
+                                </Text>
+                            ) : null}
 
                             <View style={favstyle.nationRow}>
                                 {item.nation_flag ? (
@@ -261,6 +272,8 @@ export default React.memo(FavouriteCard, (prev, next) =>
     prev.item.checkpoints === next.item.checkpoints &&
     // identity text — stale after a refresh without these
     prev.item.name === next.item.name &&
+    sameTeamMembers(prev.item, next.item) &&
+    prev.item.category_name === next.item.category_name &&
     prev.item.time === next.item.time &&
     prev.item.finish_rank_gender === next.item.finish_rank_gender
 );

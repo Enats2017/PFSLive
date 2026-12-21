@@ -114,12 +114,16 @@ export interface RunnerInfo {
     races?: number;
     career_distance?: number;
     podiums?: number | null;
-    // ✅ Duo teams. `name` above is the TEAM name; these are the two members.
+    // ✅ Teams (duo up to 5). `name` above is the TEAM name; these are its members.
     // Optional so a cached or older API response cannot break the screen, and
     // the API returns '' (never null) for solo entrants — so the block that
     // reads them fails closed and solo runners render exactly as before.
     name_participant_1?: string;
     name_participant_2?: string;
+    // Teams of up to 5 (2026-12-17); see utils/teamMembers.
+    name_participant_3?: string;
+    name_participant_4?: string;
+    name_participant_5?: string;
 }
 
 export interface ResultDetailResponse {

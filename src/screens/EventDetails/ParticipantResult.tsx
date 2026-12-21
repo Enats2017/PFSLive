@@ -38,6 +38,7 @@ import { MODAL_ORIENTATIONS } from '../../constants/modalOrientations';
 import ModalScroll from '../../components/ui/ModalScroll';
 import { useCompactDialog } from '../../components/ui';
 import { useLandscapeSidePadding, useSafeAreaEdges } from '../../hooks/useLandscapeSidePadding';
+import { teamMembersLine } from '../../utils/teamMembers';
 
 interface ParticipantResultRouteParams {
   product_app_id: number;
@@ -454,6 +455,13 @@ const ParticipantResult = () => {
                   participant.wave ? `${t('details:wave')} ${participant.wave}` : null,
                 ].filter(Boolean).join(' · ')}
               </Text>
+              {/* ✅ Teams (duo up to 5): the name above is the TEAM name; search also
+                  finds a team by a member's name, so show who is in it. Empty for
+                  solo entrants: nothing renders. No line limit: the API caps a team at 5.
+                  "members · category" like every other participant card (audit 2026-12-18). */}
+              {teamMembersLine(participant) ? (
+                <Text style={detailsStyles.rowMeta}>{[teamMembersLine(participant), participant.category_name].filter(Boolean).join(' \u00b7 ')}</Text>
+              ) : null}
               {/* City + country is one phrase: it wraps rather than being cut. */}
               <Text style={detailsStyles.rowMeta} numberOfLines={2}>
                 {[participant.city, participant.country].filter(Boolean).join(' · ')}

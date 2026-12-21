@@ -12,6 +12,7 @@ import { categoryColors, palette } from '../../styles/common.styles';
 import { LiveTrackingBar } from '../../components/LiveTrackingBar';
 import { analyticsService } from '../../services/analyticsService';
 import { ANALYTICS_BUTTONS, ANALYTICS_PARAMS } from '../../constants/analyticsScreens';
+import { teamMembersLine, sameTeamMembers } from '../../utils/teamMembers';
 
 interface ResultCardBeforeRaceProps {
     item: RaceResult;
@@ -124,13 +125,15 @@ const ResultCardBeforeRace: React.FC<ResultCardBeforeRaceProps> = memo(({
                                 .filter(Boolean).join(' \u00b7 ')}
                         </Text>
                     </View>
-                    {/* Duo teams: `item.name` above is the TEAM name; these are the two
-                        members. A SIBLING of the flag row above, never a child of it —
+                    {/* Teams (duo up to 5): `item.name` above is the TEAM name; these are
+                        the members. A SIBLING of the flag row above, never a child of it —
                         that row is flexDirection:'row', so nesting would put the member
-                        names on the same line as the flag. Empty for solo entrants. */}
-                    {item.name_participant_1 ? (
-                        <Text style={resultListStyle.bibTextTight} numberOfLines={2}>
-                            {[item.name_participant_1, item.name_participant_2].filter(Boolean).join(' & ')}
+                        names on the same line as the flag. Empty for solo entrants.
+                        No line limit: the API caps a team at 5, and any line limit (2 on master, 4 tried) cut the last of
+                        five long names at 320pt (full audit 2026-12-17). */}
+                    {teamMembersLine(item) ? (
+                        <Text style={resultListStyle.bibTextTight}>
+                            {teamMembersLine(item)}
                         </Text>
                     ) : null}
                 </View>
@@ -215,6 +218,8 @@ const ResultCardBeforeRace: React.FC<ResultCardBeforeRaceProps> = memo(({
     prev.item.name === next.item.name &&
     prev.item.age === next.item.age &&
     prev.item.wave === next.item.wave &&
+    // team members (organisers fill them in after the list is open)
+    sameTeamMembers(prev.item, next.item) &&
     prev.showUtmbIndex === next.showUtmbIndex
 );
 

@@ -55,6 +55,12 @@ export interface FavouriteItem {
   time: string; // ✅ added
   diff: string; // ✅ added
   category_name: string; // ✅ added
+  // ✅ Teams (duo up to 5): RR NameParticipant1..5, '' for a solo entrant or an older API (2026-12-18)
+  name_participant_1?: string;
+  name_participant_2?: string;
+  name_participant_3?: string;
+  name_participant_4?: string;
+  name_participant_5?: string;
   category_rank: string; // ✅ added
   finish_rank_gender: string; // ✅ added
   finish_rank_agegroup: string; // ✅ added

@@ -4,6 +4,7 @@ import { isNarrowWidth } from '../../utils/screenFit';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Participant } from '../../services/participantService';
+import { teamMembersLine, sameTeamMembers } from '../../utils/teamMembers';
 import { commonStyles, palette } from '../../styles/common.styles';
 import { favstyle } from '../../styles/favourite.style';
 
@@ -51,6 +52,16 @@ const AllParticipantCard: React.FC<AllParticipantCardProps> = React.memo(({
                     {fullName}
                 </Text>
                 <Text style={commonStyles.subtitle}>{item.race_distance}</Text>
+                {/* ✅ Teams (duo up to 5): the name above is the TEAM name, and search
+                    also finds a team by a member's name - show who is in it, then
+                    the category, as Event Details does (2026-12-18 developer test).
+                    Empty for solo entrants: nothing renders. No line limit: the API
+                    caps a team at 5. */}
+                {teamMembersLine(item) ? (
+                    <Text style={commonStyles.subtitle}>
+                        {[teamMembersLine(item), item.category_name].filter(Boolean).join(' \u00b7 ')}
+                    </Text>
+                ) : null}
             </View>
             <TouchableOpacity
                 style={[
@@ -77,6 +88,11 @@ const AllParticipantCard: React.FC<AllParticipantCardProps> = React.memo(({
         prevProps.item.bib_number === nextProps.item.bib_number &&
         prevProps.isFollowed === nextProps.isFollowed &&
         prevProps.isLoading === nextProps.isLoading &&
+        sameTeamMembers(prevProps.item, nextProps.item) &&
+        prevProps.item.category_name === nextProps.item.category_name &&
+        // the TEAM name (a renamed team must not keep its old name)
+        prevProps.item.firstname === nextProps.item.firstname &&
+        prevProps.item.lastname === nextProps.item.lastname &&
         prevProps.password_protected === nextProps.password_protected
     );
 });

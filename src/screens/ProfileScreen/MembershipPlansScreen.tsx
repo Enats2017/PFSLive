@@ -624,7 +624,9 @@ const MembershipPlansScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
                             </View>
                         )}
 
-                        <View style={styles.activationCard}>
+                        {/* ✅ Only the one-off for sale: no divider above, so the card
+                            keeps the plan cards' gap under the banner (2026-12-18). */}
+                        <View style={[styles.activationCard, !sellsSubscriptions && styles.activationCardAlone]}>
                             <View style={styles.activationTopRow}>
                                 <Text style={styles.activationName}>
                                     {t('membership:activation.name')}

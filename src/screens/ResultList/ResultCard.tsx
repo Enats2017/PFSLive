@@ -13,6 +13,7 @@ import { palette, categoryColors } from '../../styles/common.styles';
 import { FilterOption } from '../../components/FilterDropdown';
 import { analyticsService } from '../../services/analyticsService';
 import { ANALYTICS_BUTTONS, ANALYTICS_PARAMS } from '../../constants/analyticsScreens';
+import { teamMembersLine, sameTeamMembers } from '../../utils/teamMembers';
 
 interface ResultCardProps {
     item: RaceResult;
@@ -163,13 +164,15 @@ const ResultCard: React.FC<ResultCardProps> = memo(({
                             </Text>
                         </View>
                     )}
-                    {/* Duo teams: `item.name` above is the TEAM name; these are
-                        the two members. Empty on every solo entrant, so nothing
+                    {/* Teams (duo up to 5): `item.name` above is the TEAM name; these
+                        are the members. Empty on every solo entrant, so nothing
                         renders for them. Sits in rowHead with the other identity
-                        lines, where the redesign moved bib/wave/club. */}
-                    {item.name_participant_1 ? (
-                        <Text style={resultListStyle.bibTextTight} numberOfLines={2}>
-                            {[item.name_participant_1, item.name_participant_2].filter(Boolean).join(' & ')}
+                        lines, where the redesign moved bib/wave/club. No line limit:
+                        the API caps a team at 5, and any line limit (2 on master, 4 tried) cut the last of five
+                        long names at 320pt (full audit 2026-12-17). */}
+                    {teamMembersLine(item) ? (
+                        <Text style={resultListStyle.bibTextTight}>
+                            {teamMembersLine(item)}
                         </Text>
                     ) : null}
                 </View>
@@ -299,8 +302,7 @@ const ResultCard: React.FC<ResultCardProps> = memo(({
     prev.item.finish_rank_gender === next.item.finish_rank_gender &&
     prev.item.status === next.item.status &&
     prev.item.utmb_index === next.item.utmb_index &&
-    prev.item.name_participant_1 === next.item.name_participant_1 &&
-    prev.item.name_participant_2 === next.item.name_participant_2 &&
+    sameTeamMembers(prev.item, next.item) &&
     prev.item.checkpoints === next.item.checkpoints &&
     prev.showUtmbIndex === next.showUtmbIndex
 );

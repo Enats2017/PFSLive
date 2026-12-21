@@ -7,6 +7,8 @@
   "infoBanner": {
     "text": "Een abonnement is nodig om je in te schrijven en je race op de wedstrijddag live te volgen. Kies een abonnement om te starten.",
     "hasSessionsLeft": "Je hebt nog {{count}} sessies over. Upgrade op elk moment om meer sessies te krijgen.",
+    "hasSessionsLeft_one": "Je hebt nog {{count}} sessie over. Upgrade op elk moment om meer sessies te krijgen.",
+    "hasSessionsLeft_other": "Je hebt nog {{count}} sessies over. Upgrade op elk moment om meer sessies te krijgen.",
     "noSessionsLeft": "Je hebt al je sessies gebruikt. Upgrade je abonnement om je races te blijven volgen.",
     "webMembership": "Je hebt een actief webabonnement. Beheer dit via de website.",
     "grace": "Je betaling wordt verwerkt. De toegang wordt binnenkort hervat.",

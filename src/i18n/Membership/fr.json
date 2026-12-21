@@ -7,6 +7,8 @@
   "infoBanner": {
     "text": "Un abonnement est nécessaire pour vous inscrire et suivre votre course en direct le jour J. Choisissez une formule pour commencer.",
     "hasSessionsLeft": "Il vous reste {{count}} sessions. Passez à un abonnement à tout moment pour en obtenir davantage.",
+    "hasSessionsLeft_one": "Il vous reste {{count}} session. Passez à un abonnement à tout moment pour en obtenir davantage.",
+    "hasSessionsLeft_other": "Il vous reste {{count}} sessions. Passez à un abonnement à tout moment pour en obtenir davantage.",
     "noSessionsLeft": "Vous avez utilisé toutes vos sessions. Passez à un abonnement pour continuer le suivi.",
     "webMembership": "Vous avez un abonnement Web actif. Gérez-le depuis le site web.",
     "grace": "Votre paiement est en cours de traitement. L'accès sera rétabli sous peu.",

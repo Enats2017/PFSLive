@@ -29,11 +29,15 @@ export interface RaceResult {
   checkpointRanking?: string;
   checkpointDiff?: string;
   wave:string
-  // ✅ Duo teams — `name` already carries the team name; these are the two
+  // ✅ Teams (duo up to 5) — `name` already carries the team name; these are its
   // members. Empty for every solo entrant. `category_name` above already
   // carries the AgeGroup ("Men Team"), so it needs nothing new here.
   name_participant_1?: string;
   name_participant_2?: string;
+  // Teams of up to 5 (2026-12-17); see utils/teamMembers.
+  name_participant_3?: string;
+  name_participant_4?: string;
+  name_participant_5?: string;
 }
 
 export interface Checkpoint {

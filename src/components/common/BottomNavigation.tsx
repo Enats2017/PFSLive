@@ -3,6 +3,7 @@ import { View, TouchableOpacity, Text, useWindowDimensions } from 'react-native'
 import { Image } from 'expo-image';
 import { useNavigation, useRoute, StackActions, CommonActions } from '@react-navigation/native';
 import { tabPlan, TabPlan } from '../../utils/tabNavigation';
+import { isRaceInPast } from '../../utils/dateFormatter';
 import { useTranslation } from 'react-i18next';
 import { palette } from '../../styles/common.styles';
 import { bottomNavStyles } from '../../styles/bottomNav.styles';
@@ -22,19 +23,6 @@ interface BottomNavigationProps {
   showResults?: boolean;
   race_date?: string | null;
 }
-
-const isRaceInPast = (race_date?: string | null): boolean => {
-  if (!race_date) return false; // unknown → default to "Results"
-
-  const parsed = new Date(race_date);
-  if (isNaN(parsed.getTime())) return false; // unparseable → default to "Results"
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  parsed.setHours(0, 0, 0, 0);
-
-  return parsed <= today;
-};
 
 // ✅ Custom icon assets from assets folder
 const TAB_ICONS: Record<TabName, any> = {

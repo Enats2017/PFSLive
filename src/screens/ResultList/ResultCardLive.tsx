@@ -13,6 +13,7 @@ import { palette, categoryColors, fonts, space } from '../../styles/common.style
 import { formatClockTime } from '../../utils/timeFormat';
 import { analyticsService } from '../../services/analyticsService';
 import { ANALYTICS_BUTTONS, ANALYTICS_PARAMS } from '../../constants/analyticsScreens';
+import { teamMembersLine, sameTeamMembers } from '../../utils/teamMembers';
 
 interface ResultCardLiveProps {
     item: RaceResult;
@@ -226,13 +227,15 @@ const ResultCardLive: React.FC<ResultCardLiveProps> = memo(({
                                 .filter(Boolean).join(' \u00b7 ')}
                         </Text>
                     </View>
-                    {/* Duo teams: `item.name` above is the TEAM name; these are the two
-                        members. A SIBLING of the flag row above, never a child of it —
+                    {/* Teams (duo up to 5): `item.name` above is the TEAM name; these are
+                        the members. A SIBLING of the flag row above, never a child of it —
                         metaLineTight is flexDirection:'row', so nesting would put the
-                        member names on the same line as the flag. Empty for solo. */}
-                    {item.name_participant_1 ? (
-                        <Text style={resultListStyle.bibTextTight} numberOfLines={2}>
-                            {[item.name_participant_1, item.name_participant_2].filter(Boolean).join(' & ')}
+                        member names on the same line as the flag. Empty for solo.
+                        No line limit: the API caps a team at 5, and any line limit (2 on master, 4 tried) cut the last of
+                        five long names at 320pt (full audit 2026-12-17). */}
+                    {teamMembersLine(item) ? (
+                        <Text style={resultListStyle.bibTextTight}>
+                            {teamMembersLine(item)}
                         </Text>
                     ) : null}
                     {hasUtmbIndex ? (
@@ -390,7 +393,9 @@ const ResultCardLive: React.FC<ResultCardLiveProps> = memo(({
     prev.item.club === next.item.club &&
     prev.item.category_name === next.item.category_name &&
     prev.item.time === next.item.time &&
-    prev.item.finish_rank_agegroup === next.item.finish_rank_agegroup
+    prev.item.finish_rank_agegroup === next.item.finish_rank_agegroup &&
+    // team members (organisers fill them in after the list is open)
+    sameTeamMembers(prev.item, next.item)
 );
 
 ResultCardLive.displayName = 'ResultCardLive';
