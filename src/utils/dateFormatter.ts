@@ -66,3 +66,19 @@ export const formatEventDate = (dateString: string, t: TFunction): string => {
     return dateString; // Return original if error
   }
 };
+
+// ✅ 2026-12-21: both bottom bars ("Participants" before the race, "Results" from race day). One copy;
+// "YYYY-MM-DD" is read as a local calendar day, not UTC midnight: west of UTC the tab said
+// "Results" from the eve of the race. Unknown or unparseable date = false, as before.
+export const isRaceInPast = (race_date?: string | null): boolean => {
+  if (!race_date) return false;
+  const m = race_date.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const parsed = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(race_date);
+  if (isNaN(parsed.getTime())) return false;
+  if (m && (parsed.getMonth() !== Number(m[2]) - 1 || parsed.getDate() !== Number(m[3]))) return false; // "0000-00-00", month 13
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  parsed.setHours(0, 0, 0, 0);
+  return parsed <= today;
+};

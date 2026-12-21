@@ -36,6 +36,35 @@ module.exports = ({ test }) => {
     assert.deepStrictEqual(formatIn('Europe/Brussels', INPUTS), Array(INPUTS.length).fill('27 december 2026'));
     assert.deepStrictEqual(formatIn('Pacific/Auckland', INPUTS), Array(INPUTS.length).fill('27 december 2026'));
   });
+  // Same mistake in both bottom bars: the tab said "Results" a day early (from the eve of the race) west of UTC.
+  // The real function is lifted from each file, run with a fixed "now" on that phone's clock.
+  const navIn = (tz, file, now, inputs) => {
+    const script = `
+      const fs = require('fs'); const ts = require('typescript');
+      const src = fs.readFileSync(${JSON.stringify(path.join(__dirname, '../../src/components/common'))} + '/${file}.tsx', 'utf8');
+      const own = src.match(/const isRaceInPast = [\\s\\S]*?\\r?\\n};/);
+      let fn;
+      const Real = Date; const NOW = new Real(${JSON.stringify(now)}).getTime();
+      global.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(NOW); } };
+      if (own) fn = new Function(ts.transpile(own[0], { target: 99 }) + '; return isRaceInPast;')();
+      else {
+        if (!/import \\{[^}]*isRaceInPast[^}]*\\} from '..\\/..\\/utils\\/dateFormatter'/.test(src)) throw new Error('isRaceInPast not found');
+        fn = require(${JSON.stringify(path.join(__dirname, 'harness'))}).load('utils/dateFormatter').isRaceInPast;
+      }
+      process.stdout.write('\\n' + JSON.stringify(${JSON.stringify(inputs)}.map((d) => fn(d))));
+    `;
+    const r = spawnSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '../..'), env: { ...process.env, TZ: tz }, encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout.trim().split('\n').pop());
+  };
+  for (const file of ['BottomNavigation', 'BottomNavigationFollower']) {
+    test(`Q53: ${file}: "Participants" on the eve of the race, "Results" from race day, in New York and Brussels`, () => {
+      for (const tz of ['America/New_York', 'Europe/Brussels']) {
+        assert.deepStrictEqual(navIn(tz, file, '2026-12-26T12:00:00', ['2026-12-27', '2026-12-27 00:00:00', '2026-12-26', '2026-12-25']), [false, false, true, true], `${tz} eve`);
+        assert.deepStrictEqual(navIn(tz, file, '2026-12-27T08:00:00', ['2026-12-27', '27 December 2026', null, '', 'TBA', '0000-00-00', '2026-13-45']), [true, true, false, false, false, false, false], `${tz} race day`);
+      }
+    });
+  }
   test('Q53: junk and impossible dates still come back as given', () => {
     assert.deepStrictEqual(formatIn('America/New_York', ['TBA', '2026-13-45', '']), ['TBA', '2026-13-45', '']);
   });
