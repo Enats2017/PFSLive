@@ -25,7 +25,7 @@
   },
   "otpStep": {
     "title": "Vérifiez votre e-mail",
-    "subtitle": "Nous avons envoyé un code à 6 chiffres à",
+    "subtitle": "Si cette adresse e-mail a un compte, nous avons envoyé un code à 6 chiffres à",
     "resendOtp": "Renvoyer OTP",
     "resendIn": "Renvoyer dans 0:{{seconds}}",
     "changeEmail": "Changer l'e-mail"

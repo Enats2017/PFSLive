@@ -25,7 +25,7 @@
   },
   "otpStep": {
     "title": "Check your email",
-    "subtitle": "We've sent a 6-digit code to",
+    "subtitle": "If this email address has an account, we've sent a 6-digit code to",
     "resendOtp": "Resend OTP",
     "resendIn": "Resend in 0:{{seconds}}",
     "changeEmail": "Change email"

@@ -173,8 +173,9 @@ test('profile draft: only changed fields, never passwords; same account and < 24
 });
 
 test('registration dead ends: only for registration, only the blocking codes (AUB)', () => {
-  assert.strictEqual(otpDeadEndKey('registration', 'otp_max_attempts'), 'registerAgain');
-  assert.strictEqual(otpDeadEndKey('registration', 'otp_too_many_attempts'), 'registerAgain');
+  // Wrong codes lock the address for 24 h on the server: "register again" would only bring a silent dead end.
+  assert.strictEqual(otpDeadEndKey('registration', 'otp_max_attempts'), 'tooManyAttempts');
+  assert.strictEqual(otpDeadEndKey('registration', 'otp_too_many_attempts'), 'tooManyAttempts');
   assert.strictEqual(otpDeadEndKey('registration', 'otp_max_resends'), 'registerAgain');
   assert.strictEqual(otpDeadEndKey('registration', 'otp_incorrect'), null);
   assert.strictEqual(otpDeadEndKey('device_change', 'otp_max_attempts'), null);
@@ -338,6 +339,20 @@ test('a dead registration code clears the stored entry and says "register again"
   for (const lang of ['en', 'fr', 'nl']) {
     const otp = JSON.parse(read(`i18n/OtpScreen/${lang}.json`) || '{}');
     assert.ok(otp.errors?.registerAgain && otp.errors?.registerAgainTitle, `${lang} copy`);
+  }
+});
+
+test('code texts match the server: 24 h lock after wrong codes, no promise that a reset code was sent (api audit 2026-12-21)', () => {
+  const newCode = /new code|nouveau code|nieuwe code/i;
+  const condition: Record<string, RegExp> = { en: /^If /, fr: /^Si /, nl: /^Als / };
+  for (const lang of ['en', 'fr', 'nl']) {
+    const otp = JSON.parse(read(`i18n/OtpScreen/${lang}.json`) || '{}');
+    const locked = otp.errors?.tooManyAttempts ?? '';
+    assert.ok(/24/.test(locked) && !newCode.test(locked), `${lang} tooManyAttempts: "${locked}"`);
+    assert.ok(newCode.test(otp.errors?.registerAgain ?? ''), `${lang}: too many resends can still register again`);
+    const forgot = JSON.parse(read(`i18n/ForgotPassword/${lang}.json`) || '{}');
+    const sub = forgot.otpStep?.subtitle ?? '';
+    assert.ok(condition[lang].test(sub) && /6/.test(sub), `${lang} otpStep.subtitle: "${sub}"`);
   }
 });
 
