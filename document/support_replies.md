@@ -654,6 +654,95 @@ main `9d988f33f` and PFSLive master `becc45b` (app fix needs `eas update`). Uplo
 `D:\deploy_2026-12-11_login_unverified_device` (4 api files). DEPLOYED 2026-12-11: api files uploaded and eas
 update done, so the reply can be sent.
 
+## 2026-12-19 — Feedback #67: paid "eenmalige deelname" in the app, can't link bib (Meerdaalwoud Trail 13 km)
+
+**Ticket:** in-app feedback #67, An Schaerlaekens (an.schaerlaekens@gmail.com), iOS 27.2.1, app reported "1.0.2", in Dutch,
+2026-12-18 22:49. "Wanted to register for tomorrow's 13km, it didn't work, so I paid for a single participation, but I
+still can't link my bib number, I can't find that function."
+
+**Findings** (live dump `cceubvdzfw_2026_12_19_09_20_01` + live `api_logs_2026-12-18/19.txt` and
+`apple_iap_notifications_2026-12-18/19.txt`):
+
+- Web registration fine: `oc_customer` 388948, order 737946 (24 Oct, EUR 28.43, Mollie paid), `oc_participant` 1962411,
+  13km, bib **780**, event 4804 = app event 27, app distance 122 (web pov 23841). Race day 19 Dec, 13km 09:00-12:00.
+- App account `oc_customer_app` **11405**, created 2026-12-18 22:12, same e-mail, iOS.
+- **The plan prompt was correct.** Web pov 23841 has `free_tracking_included = 0`, and the free first session is off
+  since 2026-09-18 (`FREE_TRACKING_SESSIONS = 0`). 22:15-22:22: eight `membership_required` answers, attempt row 8332.
+  The membership check (step 4 of `insert_participant_app_api.php`) runs before the Race Result / bib step (step 5),
+  so she never reached the bib screen: that is the "can't find the bib link".
+- **Apple charged her, the app never verified.** `APPLE_PLANS | customer: 11405` at 22:22:57. At **22:24:49**
+  `ALERT NO_CUSTOMER_RETRY | type:ONE_TIME_CHARGE | txn:180003927135108`, retried 23:24:55. No `APPLE_VERIFY` line for
+  11405 ever. It is the only unclaimed charge on 18-19 Dec (the other 6 each pair with an `APPLE_VERIFY OK`), she was the
+  only customer on the plans screen 22:15-22:28, and it is the only charge without an `appAccountToken`. She reopened the
+  plans screen at 22:26, 22:28, 22:29 (`state: NONE` each time): no recovery. Apple doesn't confirm the Apple ID, so the link
+  is strong circumstantial evidence, as for Sabrina.
+- **Why the old purchase code ran: the App Store build embeds October JS.** The feedback's "1.0.2" is `APP_CONFIG.VERSION`,
+  hard-coded "1.0.2" until `52642e1` (2026-10-07). The 1.0.9 store build was cut from `64e687d` (2026-10-04), so its
+  embedded bundle predates that, and predates all 2026-11-26 payment fixes (`c8b1901` one-purchase gate, `0c7bf75`
+  recovery pass, `177b9be` appAccountToken). A fresh install runs that embedded bundle until an `eas update` is applied on a
+  later launch. The update check uses `nativeApplicationVersion` (1.0.9 = minimum in `check_update_api.php`), so no forced
+  update popup. Live dump: 267 iOS + 163 Android follower devices first seen Nov-Dec still report "1.0.2" = new installs on
+  the embedded bundle.
+- `apple_notifications.php` cannot backstop this: a `ONE_TIME_CHARGE` without token is `NO_CUSTOMER_RETRY` (503, row
+  released), and with token only SUBSCRIBED/DID_RENEW are credited. Nothing of the charge stays in the DB; only the logs show it.
+- Correction of a first read: the unmatched-looking 21:52:39 `ONE_TIME_CHARGE` row is Apple's 1-hour retry for customer
+  11390 (order 6172, verified 20:52:38), not a lost charge.
+- She ran: 13km ranking search "schaerlaekens" returned 1 at 10:01 on the 19th. No tracking.
+
+**Fix:** credited via the normal verify path with a one-off bearer token (insert token, curl
+`apple_verify_purchase_api.php` with txn 180003927135108, delete token, check queries). Steps in session scratchpad
+`an_11405_credit.md`. Result: single activation (plan 103), 1 session, 1 year, any event (`from_product_id` 0).
+Apple IAP refunds are Apple-only (reportaproblem.apple.com), not ours.
+
+**Open (client decision):** a new store build from current master (iOS has no 1.0.10 yet; Android 1.0.10 on 131 devices),
+so new installs start with the November payment fixes; then raise the minimum per platform (`$platform_versions`).
+
+### To client
+
+Hello Sir,
+
+I've looked into it and found the cause.
+
+An Schaerlaekens (Meerdaalwoud Trail 13km, bib 780) is correctly registered for the race. The 13km does not include Livio tracking, so the app asked her to buy an activation first. Linking the bib number only comes after that step, which is why she could not find it.
+
+She did buy the activation. Apple charged her EUR 5.95 at 22:24 on 18 December, but the app never sent that payment to our server. So her account never got the activation, and the app kept asking her to pay. Our logs show she reopened the plans screen three more times, and each time it still said she had no plan.
+
+Why it happened: she installed the app that same evening. On the first launches, the app runs the version from the App Store download, which is from October. Our newer fixes arrive in the background and only apply when the app is opened again. The October version had a known problem where an Apple payment sometimes did not reach our server, and it did not pick up such a payment afterwards. We fixed this on 26 November, but a new user only gets the fix after reopening the app.
+
+What we've fixed:
+- Her Apple payment is now linked to her account: she has one Livio activation, valid for one year, for any race.
+- She has received the normal purchase confirmation e-mail.
+
+She ran the 13km and is in the results, but without live tracking, because the activation was not active in time. She can use the activation for her next race. Apple purchases can only be refunded by Apple. If she prefers her money back, she can request it at reportaproblem.apple.com. To stop this happening to other new users, I suggest we publish a new App Store version that already includes the November fixes. I'll send a plan for that separately.
+
+Below is a reply for An.
+
+---
+
+### Client → participant
+
+Dag An,
+
+Bedankt voor je bericht, en sorry dat het gisteravond niet lukte.
+
+Je inschrijving voor de Meerdaalwoud Trail 13km was in orde (startnummer 780). Live tracking zit bij deze wedstrijd niet in de inschrijving inbegrepen, daarom vroeg de app je eerst een activatie te kopen. Het koppelen van je startnummer komt pas na die stap.
+
+Je betaling van 5,95 euro via Apple is goed aangekomen, maar door een fout in de app werd ze niet aan je Livio-account gekoppeld. Daardoor bleef de app vragen om te betalen. Dat is nu rechtgezet: je activatie staat op je account en is een jaar geldig voor een wedstrijd naar keuze. Je hoeft niets opnieuw te betalen.
+
+Wil je toch liever je geld terug? Aankopen via Apple kan alleen Apple terugbetalen. Dat vraag je aan via reportaproblem.apple.com.
+
+Tip: werk de Livio-app bij via de App Store, sluit de app volledig af en open ze opnieuw. Bij je volgende wedstrijd kies je de afstand in de app; je startnummer wordt dan gekoppeld en je kunt de live tracking starten.
+
+Sportieve groeten,
+Team Livio
+
+---
+
+Thank you,
+Aaron Fargose.
+
+**Status:** credited on live 2026-12-19 (user ran the verify call and checks). Mails ready to send.
+
 ## Templates
 
 ### Deleted account, wants back in (participant)
