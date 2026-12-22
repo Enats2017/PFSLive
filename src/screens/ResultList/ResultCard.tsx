@@ -242,33 +242,15 @@ const ResultCard: React.FC<ResultCardProps> = memo(({
                                 country already shown on the identity line above, so it
                                 is gone. RACE TIME still holds this row open, so unlike
                                 the upcoming card the row needs no gating. */}
+                            {/* ✅ UTMB Index as plain text, the same label + value as the RACE
+                                TIME column beside it. No badge, no blue band, no logo: LiveTrail
+                                (mail 2026-12-21) asked for the official logo + a UTMB.World link,
+                                or just the text "UTMB Index". The RR feed has no UTMB runner id
+                                to link to, so text. tests/results/utmb_plain.test.js */}
                             {showUtmbIndex && (
                                 <View style={[resultListStyle.statCol, resultListStyle.statFlagMid]}>
-                                    {hasUtmbIndex ? (
-                                        <View style={resultListStyle.beforeRaceLeftHalf}>
-                                            <View style={resultListStyle.utmbSection}>
-                                                <View style={resultListStyle.utmbBadge}>
-                                                    <Text style={resultListStyle.utmbBadgeTextTop}>UTMB</Text>
-                                                    <Text style={resultListStyle.utmbBadgeTextBottom}>
-                                                        {t('allrace:race.utmbIndex')}
-                                                    </Text>
-                                                </View>
-                                                <Text style={resultListStyle.statVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{item.utmb_index}</Text>
-                                            </View>
-                                        </View>
-                                    ) : (
-                                        <View style={resultListStyle.beforeRaceLeftHalf}>
-                                            <View style={resultListStyle.utmbSection}>
-                                                <View style={resultListStyle.utmbBadge}>
-                                                    <Text style={resultListStyle.utmbBadgeTextTop}>UTMB</Text>
-                                                    <Text style={resultListStyle.utmbBadgeTextBottom}>
-                                                        {t('allrace:race.utmbIndex')}
-                                                    </Text>
-                                                </View>
-                                                <Text style={resultListStyle.statLabel} maxFontSizeMultiplier={1}>-</Text>
-                                            </View>
-                                        </View>
-                                    )}
+                                    <Text style={[resultListStyle.statLabel, resultListStyle.utmbLabel]} maxFontSizeMultiplier={1}>{t('allrace:race.utmbIndex')}</Text>
+                                    <Text style={resultListStyle.statVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{hasUtmbIndex ? item.utmb_index : '-'}</Text>
                                 </View>
                             )}
                         </>

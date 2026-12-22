@@ -98,13 +98,14 @@ module.exports = ({ test, SRC }) => {
     for (const f of ['screens/ResultList/ResultCard.tsx', 'screens/ResultList/ResultCardBeforeRace.tsx', 'screens/ResultList/ResultCardLive.tsx',
       'screens/ResultList/ResultList.tsx', 'screens/FavouriteScreen/FavouriteCard.tsx']) {
       const s = read(f);
-      const all = s.match(/<Text style=\{(resultListStyle|favstyle)\.statLabel\}[^>]*>/g) || [];
+      const all = s.match(/<Text style=\{\[?(resultListStyle|favstyle)\.statLabel(\}|, [^\]]*\]\})[^>]*>/g) || [];   // also [statLabel, utmbLabel] (2026-12-22)
       assert.ok(all.length > 0, f);
       for (const tag of all) assert.ok(/maxFontSizeMultiplier=\{1\}/.test(tag), f + ': ' + tag);
       n += all.length;
       assert.ok(!/statVal\}[^>]*maxFontSizeMultiplier/.test(s), f + ': values are not capped');
     }
-    assert.strictEqual(n, 17);
+    // 18 (was 17): the before-race UTMB column got a real statLabel heading when the badge went (2026-12-22)
+    assert.strictEqual(n, 18);
     // why: one step up (×1.12) the heading no longer fits the column on a 375pt phone
     const side375 = (375 - 72 - 24) / 3 - 9;
     assert.ok(textWidth('KLASSEMENT', 'fonts.bodySemi', 11, { letterSpacing: 0.3, upper: true }) * 1.12 > side375);

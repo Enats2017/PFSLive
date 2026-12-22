@@ -504,54 +504,13 @@ export const resultInfoStyles = StyleSheet.create({
     backgroundColor: palette.border,
   },
 
-  // ── UTMB Badges ──────────────────────────────────────────
-  utmbIndexBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: palette.ink,
-    borderRadius: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    gap: 4,
-  },
-  utmbText: {
-    color: palette.surface,
-    fontFamily: fonts.bodySemi,
-        fontSize: 13,
-    letterSpacing: 0.5,
-  },
-  utmbIndexTag: {
-    backgroundColor: palette.navy,
-    borderRadius: 3,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-  },
-  utmbIndexText: {
-    color: palette.surface,
-    fontFamily: fonts.bodySemi,
-        fontSize: 12,
-    letterSpacing: 0.5,
-  },
+  // ── UTMB ─────────────────────────────────────────────────
+  // The "UTMB Index" label is the plain rowLabel, like CATEGORY: the badge
+  // styles (dark box + navy tag) were removed 2026-12-22 (LiveTrail mail).
   utmbValue: {
     fontFamily: fonts.display,
         fontSize: 20,
     color: palette.ink,
-  },
-
-  utmbSeriesBadge: {
-    alignItems: "center",
-  },
-  utmbSeriesTitle: {
-    fontFamily: fonts.bodySemi,
-        fontSize: 14,
-    color: palette.ink,
-    letterSpacing: 1,
-  },
-  utmbSeriesSub: {
-    fontFamily: fonts.bodySemi,
-        fontSize: 11,
-    color: palette.ink,
-    letterSpacing: 1,
   },
 
   // ── Misc ─────────────────────────────────────────────────

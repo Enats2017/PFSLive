@@ -51,12 +51,12 @@ module.exports = ({ M, load, test, SRC }) => {
     assert.ok(!txt.includes('allrace:race.rank '), txt);
   });
 
-  test('results card during the race (fromLive 1): race time + the UTMB column; no index → a dash, still one badge', () => {
+  test('results card during the race (fromLive 1): race time + the UTMB column; no index → a dash, still one plain label', () => {
     const Card = load('screens/ResultList/ResultCard').default;
     const withIdx = textOf(Card({ ...common, item: item(), fromLive: 1, showUtmbIndex: true }));
-    assert.ok(withIdx.includes('allrace:race.raceTime02:10:00') && withIdx.includes('UTMBallrace:race.utmbIndex612'), withIdx);
+    assert.ok(withIdx.includes('allrace:race.raceTime02:10:00') && withIdx.includes('allrace:race.utmbIndex612') && !withIdx.includes('UTMB'), withIdx);
     const noIdx = textOf(Card({ ...common, item: item({ utmb_index: '0' }), fromLive: 1, showUtmbIndex: true }));
-    assert.ok(noIdx.includes('UTMBallrace:race.utmbIndex-'), noIdx);
+    assert.ok(noIdx.includes('allrace:race.utmbIndex-') && !noIdx.includes('UTMB'), noIdx);
     const past = textOf(Card({ ...common, item: item(), fromLive: 0, showUtmbIndex: false, raceStatus: 'finished' }));
     assert.ok(past.includes('allrace:race.diffFirst') && past.includes('allrace:race.ranking SE F') && past.includes('1 · F 2'), past);
   });
