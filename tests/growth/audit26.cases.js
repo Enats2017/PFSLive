@@ -103,9 +103,11 @@ module.exports = ({ test, SRC }) => {
     const s = read('screens/ResultList/ResultCardLive.tsx');
     const top = s.indexOf('<View style={resultListStyle.cardTop}>');
     const star = s.indexOf('onPress={handleStarPress}');
-    const utmb = s.indexOf('<View style={resultListStyle.utmbInline}>');
+    // 2026-12-22: plain text in the identity-line style, no badge (LiveTrail mail; tests/results/utmb_plain.test.js)
+    const utmb = s.indexOf("{t('allrace:race.utmbIndex')}");
     assert.ok(top > 0 && utmb > top && utmb < star, 'inside the identity column');
-    assert.ok(/\[resultListStyle\.utmbBadge, resultListStyle\.utmbBadgeCompact\]/.test(s), 'compact badge');
+    assert.ok(/<Text style=\{resultListStyle\.bibTextTight\}>\s*\{t\('allrace:race\.utmbIndex'\)\}/.test(s), 'plain identity line');
+    assert.ok(!/utmbBadge/.test(s), 'no badge');
     assert.ok(/<Text style=\{resultListStyle\.utmbInlineValue\}>\{item\.utmb_index\}<\/Text>/.test(s));
     assert.ok(!/utmbValue/.test(s) && !/fontSize: 15 \}\]\}>\{item\.utmb_index\}/.test(s), 'old prominent value gone');
     const st = read('styles/ResultList.styles.ts');

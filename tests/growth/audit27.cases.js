@@ -300,7 +300,7 @@ module.exports = ({ M, load, test, SRC }) => {
     const { el } = liveCard();
     const txt = textOf(el);
     const iName = txt.indexOf('Ann Runner');
-    const iUtmb = txt.indexOf('UTMBallrace:race.utmbIndex612');
+    const iUtmb = txt.indexOf('allrace:race.utmbIndex 612');   // plain text since 2026-12-22, no UTMB badge
     assert.ok(iName >= 0 && iUtmb > iName && iUtmb < txt.indexOf('FIN ('), txt);
   });
 

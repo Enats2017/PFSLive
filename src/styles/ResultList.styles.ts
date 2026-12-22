@@ -233,16 +233,8 @@ divider: {
   // Live card: the UTMB index is one more identity line under the name, in the
   // name's column. As its own full-width row (15pt value, from the card edge)
   // it was too prominent and did not line up with anything (client 2026-10-22).
-  utmbInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    marginTop: space.xs,
-  },
-  utmbBadgeCompact: {
-    paddingHorizontal: space.xs,
-    paddingVertical: 2,
-  },
+  // Plain text in bibTextTight since 2026-12-22 (no badge, LiveTrail mail); this
+  // is the value inside that line.
   utmbInlineValue: {
     fontFamily: fonts.bodySemi,
     fontSize: 13,
@@ -481,34 +473,13 @@ divider: {
     gap: 8,
   },
 
-  utmbBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: palette.ink,
-    borderRadius: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    gap: 4,
+  // The "UTMB Index" label above this value is the plain statLabel (no badge:
+  // LiveTrail mail 2026-12-21) + utmbLabel: shown exactly as written, "UTMB Index",
+  // never uppercased like the other headings (decision 2026-12-22, the wording
+  // LiveTrail gave). tests/results/utmb_plain.test.js
+  utmbLabel: {
+    textTransform: "none",
   },
-
-  utmbBadgeTextTop: {
-    color: palette.surface,
-    fontFamily: fonts.bodySemi,
-        fontSize: 11,
-    letterSpacing: 0.5,
-  },
-
-  utmbBadgeTextBottom: {
-    backgroundColor: palette.navy,
-    borderRadius: 3,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    color: palette.surface,
-    fontFamily: fonts.bodySemi,
-        fontSize: 12,
-    letterSpacing: 0.5,
-  },
-
   utmbValue: {
     fontFamily: fonts.display,
         fontSize: 20,

@@ -128,21 +128,15 @@ const RunnerInfoTab: React.FC<RunnerInfoProps> = ({ runnerInfo, raceInfo, showUt
                     {showUtmbIndex && hasUtmbIndex && (
                         <>
                             {/* paddingHorizontal space.xs (was space.md, from `col`): the
-                                UTMB + INDEX badge is ~108pt and the column left it
-                                ~99pt at 320pt. The badge may also wrap its tag under
-                                "UTMB" with larger iOS text instead of overflowing. */}
+                                two columns keep the same inset (see CATEGORY below).
+                                ✅ "UTMB Index" is a plain label (rowLabel), shown exactly as written (not
+                                uppercased like CATEGORY: decision 2026-12-22, LiveTrail's wording): the
+                                dark "UTMB" box + navy "INDEX" tag is gone (LiveTrail mail
+                                2026-12-21: official logo + UTMB.World link, or plain text). */}
                             <View style={[resultInfoStyles.col, { paddingHorizontal: space.xs }]}>
-                                <View style={[resultInfoStyles.utmbIndexBadge, { flexWrap: 'wrap', justifyContent: 'center', maxWidth: '100%' }]}>
-                                    <Text style={resultInfoStyles.utmbText}>
-                                        UTMB
-                                    </Text>
-
-                                    <View style={resultInfoStyles.utmbIndexTag}>
-                                        <Text style={resultInfoStyles.utmbIndexText}>
-                                            {t('runnerInfo.utmbIndex')}
-                                        </Text>
-                                    </View>
-                                </View>
+                                <Text style={resultInfoStyles.rowLabel}>
+                                    {t('runnerInfo.utmbIndex')}
+                                </Text>
 
                                 <Text style={resultInfoStyles.rowValue}>
                                     {runnerInfo.utmb_index}

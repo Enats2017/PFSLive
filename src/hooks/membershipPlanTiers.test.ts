@@ -102,13 +102,22 @@ test('no existing i18n string differs from master (git); added keys are allowed'
     }
     return acc;
   };
+  // Reviewed text changes, exact file + key (each still guarded by its own suite):
+  // 2026-12-22 UTMB Index as plain text, not a badge (LiveTrail mail; tests/results/utmb_plain.test.js):
+  // "INDEX" -> "UTMB Index", the unused "World series" key removed.
+  const reviewed = new Set<string>();
+  for (const lang of ['en', 'fr', 'nl']) {
+    reviewed.add(`src/i18n/ResultList/${lang}.json: race.utmbIndex`);
+    reviewed.add(`src/i18n/Resultdetails/${lang}.json: runnerInfo.utmbIndex`);
+    reviewed.add(`src/i18n/Resultdetails/${lang}.json: runnerInfo.utmbSeries`);
+  }
   const changed: string[] = [];
   for (const f of out.split(/\r?\n/).map((x) => x.trim()).filter((x) => x.endsWith('.json'))) {
     let before: Record<string, string> = {};
     try { before = flatten(JSON.parse(execSync(`git show master:${f}`, { cwd: root, encoding: 'utf8' }).replace(/^\uFEFF/, ''))); }
     catch (e) { continue; }   // a file new on this branch: only additions
     const now = flatten(JSON.parse(read(f).replace(/^\uFEFF/, '')));
-    for (const [k, v] of Object.entries(before)) if (now[k] !== v) changed.push(`${f}: ${k}`);
+    for (const [k, v] of Object.entries(before)) if (now[k] !== v && !reviewed.has(`${f}: ${k}`)) changed.push(`${f}: ${k}`);
   }
   assert.deepStrictEqual(changed, []);
 });

@@ -172,32 +172,19 @@ const ResultCardBeforeRace: React.FC<ResultCardBeforeRaceProps> = memo(({
                         narrow && resultListStyle.statsRowNarrow,
                         isWomen && { borderTopColor: categoryColors.womenDivider },
                     ]}>
+                        {/* ✅ Plain-text "UTMB Index" label, the card's usual stat label:
+                            no badge / blue band (LiveTrail mail 2026-12-21, see ResultCard). */}
                         <View style={resultListStyle.statCol}>
-                            {hasUtmbIndex ? (
-                                <View style={resultListStyle.beforeRaceLeftHalf}>
-                                    <View style={resultListStyle.utmbSection}>
-                                        <View style={resultListStyle.utmbBadge}>
-                                            <Text style={resultListStyle.utmbBadgeTextTop}>UTMB</Text>
-                                            <Text style={resultListStyle.utmbBadgeTextBottom}>
-                                                {t('allrace:race.utmbIndex')}
-                                            </Text>
-                                        </View>
+                            <View style={resultListStyle.beforeRaceLeftHalf}>
+                                <View style={resultListStyle.utmbSection}>
+                                    <Text style={[resultListStyle.statLabel, resultListStyle.utmbLabel]} maxFontSizeMultiplier={1}>{t('allrace:race.utmbIndex')}</Text>
+                                    {hasUtmbIndex ? (
                                         <Text style={resultListStyle.utmbValue}>{item.utmb_index}</Text>
-                                    </View>
-                                </View>
-                            ) : (
-                                <View style={resultListStyle.beforeRaceLeftHalf}>
-                                    <View style={resultListStyle.utmbSection}>
-                                        <View style={resultListStyle.utmbBadge}>
-                                            <Text style={resultListStyle.utmbBadgeTextTop}>UTMB</Text>
-                                            <Text style={resultListStyle.utmbBadgeTextBottom}>
-                                                {t('allrace:race.utmbIndex')}
-                                            </Text>
-                                        </View>
+                                    ) : (
                                         <Text style={resultListStyle.statLabel} maxFontSizeMultiplier={1}>—</Text>
-                                    </View>
+                                    )}
                                 </View>
-                            )}
+                            </View>
                         </View>
                     </View>
                 )}

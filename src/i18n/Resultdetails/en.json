@@ -64,8 +64,7 @@
   "runnerInfo": {
     "club": "CLUB",
     "category": "CATEGORY",
-    "utmbIndex": "INDEX",
-    "utmbSeries": "World series",
+    "utmbIndex": "UTMB Index",
     "teamMembers": "Team",
     "noClub": "—",
     "viewOnMap": "View on map",

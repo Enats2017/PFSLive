@@ -238,14 +238,13 @@ const ResultCardLive: React.FC<ResultCardLiveProps> = memo(({
                             {teamMembersLine(item)}
                         </Text>
                     ) : null}
+                    {/* ✅ "UTMB Index 612" as one plain identity line, like the team line
+                        above: no badge / blue band (LiveTrail mail 2026-12-21, see ResultCard). */}
                     {hasUtmbIndex ? (
-                        <View style={resultListStyle.utmbInline}>
-                            <View style={[resultListStyle.utmbBadge, resultListStyle.utmbBadgeCompact]}>
-                                <Text style={resultListStyle.utmbBadgeTextTop}>UTMB</Text>
-                                <Text style={resultListStyle.utmbBadgeTextBottom}>{t('allrace:race.utmbIndex')}</Text>
-                            </View>
+                        <Text style={resultListStyle.bibTextTight}>
+                            {t('allrace:race.utmbIndex')}{' '}
                             <Text style={resultListStyle.utmbInlineValue}>{item.utmb_index}</Text>
-                        </View>
+                        </Text>
                     ) : null}
                 </View>
                 <TouchableOpacity
