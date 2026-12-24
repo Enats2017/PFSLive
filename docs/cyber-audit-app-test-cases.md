@@ -4,7 +4,8 @@
 `Tested by us end to end on <date>, fix/cyber-audit-apps-v0.1 <commit>`.
 
 Done so far (2026-12-24):
-- Command line, commit 5f808f4: type check and all 31 test suites (30 pass, `test:growth` has 1 known failure), see `docs/cyber-audit-app-deploy.md`.
+- Command line, commit 0b147aa also in a clean copy installed from the lock file, and again after the last fix: type check and all 32 test
+  suites pass, see `docs/cyber-audit-app-deploy.md`.
 - iOS cloud simulator, commit d26ea22, existing development build 1.0.10 with this branch's JavaScript and a mock server: the app
   starts; Home and Login (logged out, English) show correctly.
 - Second iOS simulator run, commit ac55832, same build and mock server, English: 5 wrong passwords, then the "too many
@@ -43,5 +44,8 @@ Done so far (2026-12-24):
 | 18 | Phone in Dutch, then French, fresh install: allow location | The question is in that language (iPhone) | not tested |
 | 19 | Settings, delete account, with the throwaway account | Website opens; after deletion the next action in the app leads to Login; no push arrives any more (the shop's part, not checked in code by us) | not tested |
 | 20 | Membership purchase with a sandbox account that is not allowed | "Could not verify" message, no membership, no endless retry | not tested, sandbox only |
+| 21 | Test build: track 5 minutes, Stop with network, close and open Livio; on the shop look at the tracking log of that runner | The log is on the shop once, complete, with "Tracking stopped" at the end | not tested |
+| 22 | Same, but Stop in flight mode; then network on and open Livio | The log arrives on the shop after opening Livio | not tested |
+| 23 | Event with an external registration link that has several parameters: tap Register | The organiser's page opens with the right event, no `amp;` in the address | not tested |
 
 There is no Log out step: the app has no Log out button.

@@ -20,9 +20,11 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 | 08.02 encryption in transit | Only https in store builds; a missing or unknown `EXPO_PUBLIC_ENV` counts as a store build | `app.config.js`, `src/constants/buildEnv.ts` |
 | 06.04 outbound requests and links | Store, register, deletion and map links checked; shared files only from other apps; push `race_id` must be a number | `src/utils/safeUrl.ts`, `deepLink.ts`, `plugins/withGpxShareIntent.js`, `versionService.ts`, `HomeScreen.tsx` |
 | 10.03 sessions | A 401 logs out once, says why, cancels the start reminders; a password change and an e-mail change ask the current one; drafts only for their own account | `sessionExpiry.ts`, `unauthorizedGuard.ts`, `AppNavigator.tsx`, `EditProfileScreen.tsx`, `Useeditprofile.ts`, `feedbackDraft.ts`, `personalEventGuards.ts` |
-| 05.04 location | GPS is stopped when the engine runs without a session (phone killed Livio right at the finish); tracking-password grants | `gpsService.ts`, `trackingGrantStore.ts`, `followService.ts` |
+| 05.04 location | GPS is stopped when the engine runs without a session (phone killed Livio right at the finish); tracking-password grants, dropped when they expire, on unfollow, logout and account switch | `gpsService.ts`, `trackingGrantStore.ts`, `followService.ts` |
 | 05.01, 05.03 purchases | A purchase the shop refuses is final and shown as such, not retried for ever | `iapPurchaseFlow.ts`, `useMembershipplans.ts`, `MembershipPlansScreen.tsx` |
 | 08.03 permissions | Microphone and "draw over other apps" removed; purpose texts in English, Dutch, French | `app.config.js`, `locales/` |
+| 08.03 data on the phone | The tracking log (positions) and the last position are deleted once the shop has the log, also one an older version left | `gpsService.ts`, `HomeScreen.tsx` |
+| 11.02, 11.03 checks | Every pull request runs the type check, all suites, a scan for committed secrets and `npm audit` (a critical one fails it), and prints the SBOM | `.github/workflows/checks.yml`, `tests/security/secrets.test.js` |
 | 11.02 dependencies | `npm audit fix` without major versions: 52 to 25 advisories, 0 critical | `package-lock.json` |
 
 ## State per audit control, app only (checked 2026-12-24)
@@ -32,18 +34,19 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 | 08.02 (in transit) | PASS in code | https only in store builds |
 | 05.03 | PASS in code | Purchase confirmed by the shop, refusal final, no double confirmation |
 | 06.02 | PARTIAL | No keys or tokens in app or logs; token expiry is a server switch, still off |
-| 05.04 | PARTIAL | Private tracking and stop work; the grant switch is off, its app part is not ready |
-| 08.03 | PARTIAL | The tracking log with positions stays on the phone until the next Start, also after upload |
+| 05.04 | PARTIAL | Private tracking, stop and grants work; asking the password again waits for the shop's field name, so the grant switch stays off |
+| 08.03 | PASS in code | Tracking log and last position deleted after the upload; a log that could not be sent stays until it is, or until the next Start |
 | 08.04 | PARTIAL | Deletion runs on the website; the end of login and push on the phone was not tested |
 | 10.03 | PARTIAL | App part done; the shop must enforce the e-mail check; no Log out button (your choice) |
-| 11.02 | PARTIAL | Suites exist but nobody is forced to run them: no CI in this repo; 13 high advisories left |
-| 11.03 | PARTIAL | Lock file in use; builds not signed for OTA, no SBOM |
+| 11.02 | PARTIAL | Checks run on every pull request; they block a merge only after you make them required on GitHub; 13 high advisories left |
+| 11.03 | PARTIAL | Lock file, actions pinned to a commit, SBOM in the run's log; updates over the air are not signed |
 | 11.04 | PARTIAL | Test steps written, not run on a phone |
 | 11.01, 11.05, 10.01, 10.02, 12.x | not in the code | GitHub settings, access, penetration test, AI policy: management evidence |
 
 ## Build steps (run by you)
-1. Merge, then raise `version` in `app.config.js`. `test:growth` still expects runtime 1.0.9 (known failure): change
-   that line to the new live version.
+0. Once, on GitHub: Settings, Branches, `master`: require a pull request and the status checks `tests` and
+   `dependencies`. Without this a red run blocks nothing (controls 11.01, 11.02).
+1. Merge, then raise `version` in `app.config.js`.
 2. In the Expo dashboard, environment `production`: `EXPO_PUBLIC_ENV` = `production` and an https `EXPO_PUBLIC_API_URL`.
    `EXPO_PUBLIC_API_TOKEN` and `EXPO_PUBLIC_IMAGE_URL` are no longer read and can go. An http or missing API URL gives
    a store build that cannot reach the server.
@@ -58,11 +61,14 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 - `LIVIO_TOKEN_EXPIRY`: the app handles an expired login.
 - `LIVIO_TRACKING_GRANT`: **do not switch on yet.** A grant lasts 12 hours and the app asks the tracking password only
   when following. A fan who followed the day before no longer sees that runner on race day and is not asked again.
+  The shop agent adds a field with the hidden runners; the app part follows after that. People on an older app version
+  never get the question: decide the date with the client.
 
 ## Checks after release
 | Check | Exact answer |
 |---|---|
-| `npm run test:security-app` | `SECURITY APP TOTAL: 17 passed, 0 failed` |
+| `npm run test:security-app` | `SECURITY APP TOTAL: 20 passed, 0 failed` |
+| `npm run test:security-secrets` | `SECRETS TOTAL: 0 failed` |
 | `npm run test:security-native` | `NATIVE CONFIG TOTAL: 8 tests, 0 failed` |
 | `npm run test:security-bundle` | `BUNDLE TOTAL: 0 failed` |
 | `adb logcat -s ReactNativeJS` while using the store app | no lines from Livio |
