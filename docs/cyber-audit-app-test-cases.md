@@ -47,5 +47,8 @@ Done so far (2026-12-24):
 | 21 | Test build: track 5 minutes, Stop with network, close and open Livio; on the shop look at the tracking log of that runner | The log is on the shop once, complete, with "Tracking stopped" at the end | not tested |
 | 22 | Same, but Stop in flight mode; then network on and open Livio | The log arrives on the shop after opening Livio | not tested |
 | 23 | Event with an external registration link that has several parameters: tap Register | The organiser's page opens with the right event, no `amp;` in the address | not tested |
+| 24 | Test shop with `LIVIO_TRACKING_GRANT` on: follow a private runner who is tracking, open the map; let the runner change the tracking password; wait for the next refresh | A sheet names the runner and asks the password; wrong: message; right: the runner is on the map again; closed: not asked again until the map is reopened | not tested |
+| 25 | E-mail change whose code expired more than 24 hours ago (set the time back on the test shop): "Resend" on the code screen | "This code can no longer be used", with what to do; not "register again" | not tested |
+| 26 | Same, `LIVIO_EMAIL_CHANGE_PASSWORD` on: "Verify now" on the Account page | The new address is in the form with the current-password field and a message | not tested |
 
 There is no Log out step: the app has no Log out button.

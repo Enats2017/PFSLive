@@ -34,8 +34,8 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 | 08.02 (in transit) | PASS in code | https only in store builds |
 | 05.03 | PASS in code | Purchase confirmed by the shop, refusal final, no double confirmation |
 | 06.02 | PARTIAL | No keys or tokens in app or logs; token expiry is a server switch, still off |
-| 05.04 | PARTIAL | Private tracking, stop and grants work; asking the password again waits for the shop's field name, so the grant switch stays off |
-| 08.03 | PASS in code | Tracking log and last position deleted after the upload; a log that could not be sent stays until it is, or until the next Start |
+| 05.04 | PARTIAL | Private tracking, stop and grants work, the live map asks the password again (`tracking_locked`); not tested on a phone, and the grant switch is off |
+| 08.03 | PASS in code | Tracking log and last position deleted once the shop confirms the upload, or when Livio closes a session nobody stopped (24 h); a log that could not be sent stays until it is, or until the next Start |
 | 08.04 | PARTIAL | Deletion runs on the website; the end of login and push on the phone was not tested |
 | 10.03 | PARTIAL | App part done; the shop must enforce the e-mail check; no Log out button (your choice) |
 | 11.02 | PARTIAL | Checks run on every pull request; they block a merge only after you make them required on GitHub; 13 high advisories left |
@@ -60,14 +60,15 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 ## Server switches (stay off until you decide)
 - `LIVIO_TOKEN_EXPIRY`: the app handles an expired login.
 - `LIVIO_TRACKING_GRANT`: **do not switch on yet.** A grant lasts 12 hours and the app asks the tracking password only
-  when following. A fan who followed the day before no longer sees that runner on race day and is not asked again.
-  The shop agent adds a field with the hidden runners; the app part follows after that. People on an older app version
-  never get the question: decide the date with the client.
+  when following, and again on the live map when the shop lists the runner in `tracking_locked`. The shop lists only
+  runners whose old grant the phone still sends. **Not asked: fans who followed before the switch was on** (they never
+  had a grant) **and people on an older app version**; they must unfollow and follow again. Decide the date with the
+  client, or let the shop also list followed private runners without a grant.
 
 ## Checks after release
 | Check | Exact answer |
 |---|---|
-| `npm run test:security-app` | `SECURITY APP TOTAL: 20 passed, 0 failed` |
+| `npm run test:security-app` | `SECURITY APP TOTAL: 21 passed, 0 failed` |
 | `npm run test:security-secrets` | `SECRETS TOTAL: 0 failed` |
 | `npm run test:security-native` | `NATIVE CONFIG TOTAL: 8 tests, 0 failed` |
 | `npm run test:security-bundle` | `BUNDLE TOTAL: 0 failed` |
@@ -87,6 +88,9 @@ their own mailbox and use "Forgot password". In `api/edit_profile_api.php`:
 3. App versions up to 1.0.11 do not send the password with an e-mail change. Put the check behind a switch and turn it
    on when those versions are gone (raise `minimum_required_version`); the request carries no app version.
 4. At once, without a switch: mail the OLD address when the e-mail changes. Today only the new one gets a mail.
+
+Also in `api/save_tracking_log_api.php`: `display_errors` is on, so a database error goes out as HTTP 200 with an error
+page. The app now keeps and resends the log then; switch `display_errors` off there (and check the other API files).
 
 ## Runs elsewhere before release
 Shop API: its own suites, because of `logout_api`, `edit_profile_api`, `verify_tracking_password_api`,
