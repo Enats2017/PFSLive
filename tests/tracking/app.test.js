@@ -3709,10 +3709,14 @@ const L = () => load('services/locationService').locationService;
       assert.strictEqual(g.takeStaleClose(), false, 'a normal Stop is not one');
       const s = H();
       const tick = s.slice(s.indexOf('// Countdown timer + background sent count sync'), s.indexOf('// ✅ Cleanup on unmount.'));
-      const at = tick.indexOf('if (takeStaleClose() && !(await isTracking())) {');
+      // A close at cold boot is told to nobody: it must not undo the next Start, whose
+      // params are written only after setIsGPSActive(true) (Android waits up to 3 s).
+      const start = s.slice(s.indexOf('setSendingInterval(intervalValue);'));
+      assert.ok(/^setSendingInterval\(intervalValue\);\s*(\/\/[^\n]*\s*)*takeStaleClose\(\);\s*setIsGPSActive\(true\);/.test(start), 'a leftover flag cancels the Start');
+      const at = tick.indexOf('if (!trackingLifecycle.isStarting() && takeStaleClose() && !(await isTracking())) {');
       assert.ok(at > 0 && at < tick.indexOf('calculateTimeUntilRace();'), 'tick');
       const body = tick.slice(at, tick.indexOf('return;', at));
-      for (const x of ['setIsGPSActive(false)', 'isGPSActiveRef.current = false', 'gpsWatchRef.current = null', 'clearInterval(queueProcessorRef.current)', 'clearInterval(raceStartCheckRef.current)', 'fetchHomeData()']) assert.ok(body.includes(x), x);
+      for (const x of ['setIsGPSActive(false)', 'isGPSActiveRef.current = false', 'gpsWatchRef.current = null', 'clearInterval(queueProcessorRef.current)', 'clearInterval(raceStartCheckRef.current)', 'fetchHomeData()', 'setLocationUpdateCount(0)', 'setCurrentLocation(null)']) assert.ok(body.includes(x), x);
       assert.ok(!/stopGPSTracking|saveTrackingLog/.test(body), 'no Stop');
     });
     test('[#LOG-CLEAR] HomeScreen Stop: only the owner of the claim settles it', () => {

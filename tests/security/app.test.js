@@ -217,8 +217,11 @@ test('private follows without a grant: only with the switch on, partner event, r
     grants = {}; now += 5 * 60000 + 1; await ask(); assert.strictEqual(calls.length, 2, 'a runner may start later');
     await ask({ followsKey: 'b' }); assert.strictEqual(calls.length, 3, 'follows changed');
     grants = { 42: 1, 7: 1 }; now += 6 * 60000; await ask({ followsKey: 'b' }); assert.strictEqual(calls.length, 3, 'every follow has a grant');
-    grants = {}; fail = true; assert.strictEqual((await ask({ followsKey: 'c' })).length, 0, 'offline: never throws');
-    await ask({ followsKey: 'c' }); assert.strictEqual(calls.length, 4, 'nor hammers');
+    grants = {}; fail = true;
+    assert.deepStrictEqual([...ids(await ask({ followsKey: 'b' }))], [42], 'a failed refresh keeps the open question');
+    now += 30000; assert.strictEqual((await ask({ followsKey: 'b' })).length, 1); assert.strictEqual(calls.length, 4);
+    assert.strictEqual((await ask({ followsKey: 'c' })).length, 0, 'offline: never throws');
+    await ask({ followsKey: 'c' }); assert.strictEqual(calls.length, 5, 'nor hammers');
   } finally { Date.now = RealNow; }
 });
 test('live map: a locked runner is asked once; not again by an older answer, after closing, or by a check that ends late', async () => {
@@ -259,6 +262,11 @@ test('live map: a locked runner is asked once; not again by an older answer, aft
   const busy = hook().submit('right'); hook().offer(undefined, 14); assert.strictEqual(hook().id, 7, 'not while its check runs');
   finish(); await busy; assert.strictEqual(hook().id, null);
   hook().offer([7], 99); assert.strictEqual(hook().id, 7);
+  answer = async () => { throw new Error('wrong_password'); };
+  await hook().submit('nope'); assert.strictEqual(hook().error, 'follower:error.wrongPassword');
+  hook().offer([11], 99); assert.deepStrictEqual([hook().id, hook().error], [11, ''], "the previous runner's error");
+  const modal = code('src/components/TrackingPasswordModal.tsx');
+  assert.ok(/useEffect\(\(\) => \{ setPassword\(''\); \}, \[runnerId\]\);/.test(modal) && /runnerId=\{lockedRunner\.id\}/.test(code('src/screens/LiveTrackingScreen.tsx')), "the previous runner's password stays in the field");
   answer = async () => true; hook().close();
   hook().offer([], 100, [9]); assert.strictEqual(hook().id, 9, 'private and never unlocked on this phone');
   await hook().submit('right'); hook().offer([], 200, [9]);
