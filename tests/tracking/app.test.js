@@ -3631,6 +3631,37 @@ const L = () => load('services/locationService').locationService;
       await g.clearUploadedTrackingLog();
       assert.ok((await g.getFullTrackingLog()).some((e) => e.msg === 'live'), 'live session');
     });
+    for (const late of ['succeeds', 'fails']) test(`[#LOG-CLEAR] race A's log upload ${late} after race B started: B's log is still uploaded, not skipped and deleted`, async () => {
+      const g = load('services/gpsService');
+      await startSession('2', '12');
+      await g.addLog('x', 'race A');
+      let release; const posts = [];
+      M.api.handler = (url, body) => {
+        if (!url.includes('save_tracking_log')) return Promise.resolve({ success: true, data: {}, error: null });
+        posts.push(body);
+        if (posts.length > 1) return Promise.resolve({ success: true, data: {}, error: null });
+        return new Promise((res, rej) => { release = () => (late === 'succeeds' ? res({ success: true, data: {}, error: null }) : rej(Object.assign(new Error('Network Error'), { type: 'network' }))); });
+      };
+      const a = g.finishBackgroundStop('2', '12');
+      for (let i = 0; i < 200 && !release; i++) await new Promise((r) => setTimeout(r, 5));
+      assert.ok(release, 'A is uploading');
+      M.store.delete('@PFSLive:trackingParams');               // as the live finish path does before its upload
+      await startSession('2', '99');
+      const own = 'claim:' + (M.clock + 1); M.store.set('@PFSLive:logUploaded', own);
+      const upload = posts.length; release();
+      for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
+      assert.strictEqual(M.store.get('@PFSLive:logUploaded'), own, "A changed B's flag");
+      assert.strictEqual(upload, 1);
+      await a;
+    });
+    test('[#LOG-CLEAR] HomeScreen Stop: only the owner of the claim settles it', () => {
+      const s = H();
+      const fn = s.slice(s.indexOf('const runStopGPSTracking = useCallback('), s.indexOf('const drainPendingFinish = async () => {'));
+      assert.ok(/const myClaim = logClaimValue\(\);\s*await AsyncStorage\.setItem\(LOG_UPLOADED_KEY, myClaim\);/.test(fn), 'claim kept');
+      const save = fn.indexOf('await locationService.saveTrackingLog(');
+      const own = fn.indexOf('if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) !== myClaim) {', save);
+      assert.ok(own > save && own < fn.indexOf('if (uploaded === false) {', save), 'checked before the flag or the pending key is touched');
+    });
     test('[#LOG-CLEAR] HomeScreen clears after its Stop, after its retry, and on every app open (logs an older version left)', () => {
       const s = H();
       assert.ok(/if \(logSettled\) \{\s*await AsyncStorage\.removeItem\(PENDING_FINISH_KEY\);\s*await clearUploadedTrackingLog\(\);/.test(s), 'Stop');
