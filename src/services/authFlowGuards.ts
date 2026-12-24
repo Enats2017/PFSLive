@@ -145,6 +145,14 @@ export function needsCurrentPassword(form: { password: string; email: string }, 
   return !!form.password || (!!saved && form.email.trim().toLowerCase() !== saved);
 }
 
+const CURRENT_PASSWORD_ERRORS = [
+  'current_password_required', 'current_password_required_email', 'current_password_incorrect', 'too_many_attempts',
+];
+/** The current-password problem in a failed save (= its profile:validation key), or null. */
+export function currentPasswordErrorCode(codes: readonly string[] | undefined): string | null {
+  return codes?.find((c) => CURRENT_PASSWORD_ERRORS.includes(c)) ?? null;
+}
+
 export const PROFILE_DRAFT_FIELDS = [
   'firstname', 'lastname', 'email', 'city', 'dob', 'gender',
   'countryName', 'country_id', 'country_iso', 'language_id', 'parentConsent',

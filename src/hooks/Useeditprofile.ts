@@ -270,7 +270,12 @@ export const useEditProfile = (initialProfile: Profile | null) => {
             if (!EMAIL_REGEX.test(effective.email.trim())) {
                 return { ok: false, isEmailChange: false, emailChangeToken: null, pendingEmail: null, fieldErrors: ['email_invalid'] }
             }
-        } else if (!validate(effective)) return { ok: false, isEmailChange: false, emailChangeToken: null, pendingEmail: null }
+        } else if (!validate(effective)) {
+            const missingPassword = passwordNeeded(effective) && !effective.currentPassword
+                ? (effective.password ? 'current_password_required' : 'current_password_required_email')
+                : null
+            return { ok: false, isEmailChange: false, emailChangeToken: null, pendingEmail: null, fieldErrors: missingPassword ? [missingPassword] : undefined }
+        }
 
         if (!tryBeginSubmit(submittingRef)) return { ok: false, isEmailChange: false, emailChangeToken: null, pendingEmail: null }
 

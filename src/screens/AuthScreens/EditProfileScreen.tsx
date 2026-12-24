@@ -22,7 +22,7 @@ import { useLandscapeSidePadding, useSafeAreaEdges } from '../../hooks/useLandsc
 import NoticeCard from '../../components/NoticeCard'
 import { ANALYTICS_SCREENS } from '../../constants/analyticsScreens'
 import { EMAIL_REGEX, useEditProfile } from '../../hooks/Useeditprofile'
-import { EditProfileFailure, profileDraftDiff, pendingVerifyFailedOnField } from '../../services/authFlowGuards'
+import { currentPasswordErrorCode, EditProfileFailure, profileDraftDiff, pendingVerifyFailedOnField } from '../../services/authFlowGuards'
 import { profileDraftService } from '../../services/profileDraftService'
 import { needsParentConsent } from '../../services/validation/authValidation'
 import { fetchProfileApi } from '../../services/profileServices'
@@ -310,6 +310,9 @@ const EditProfileScreen = () => {
     const performSave = useCallback(async (emailOverride?: string) => {
         const result = await submit(emailOverride ? { email: emailOverride } : undefined)
         if (!result.ok) {
+            // The inline error stands under the field, far above Save: say it here too.
+            const passwordError = currentPasswordErrorCode(result.fieldErrors)
+            if (passwordError) toastError(t('profile:errors.save_failed_title'), t(`profile:validation.${passwordError}`))
             reportSaveFailure(result.failure)
             return false
         }
