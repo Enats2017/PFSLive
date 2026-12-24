@@ -61,14 +61,15 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 - `LIVIO_TOKEN_EXPIRY`: the app handles an expired login.
 - `LIVIO_TRACKING_GRANT`: **do not switch on yet.** A grant lasts 12 hours and the app asks the tracking password only
   when following, and again on the live map when the shop lists the runner in `tracking_locked`. The shop lists only
-  runners whose old grant the phone still sends. **Not asked: fans who followed before the switch was on** (they never
-  had a grant) **and people on an older app version**; they must unfollow and follow again. Decide the date with the
-  client, or let the shop also list followed private runners without a grant.
+  runners whose old grant the phone still sends. A fan who followed before the switch was on is asked too: the app
+  reads `password_protected` from the event's follow list (one call per 5 minutes, only with the switch on).
+  **Not asked:** such a fan in a custom event (that list covers partner events only) and people on an older app
+  version; they must unfollow and follow again. Decide the date with the client.
 
 ## Checks after release
 | Check | Exact answer |
 |---|---|
-| `npm run test:security-app` | `SECURITY APP TOTAL: 21 passed, 0 failed` |
+| `npm run test:security-app` | `SECURITY APP TOTAL: 22 passed, 0 failed` |
 | `npm run test:security-secrets` | `SECRETS TOTAL: 0 failed` |
 | `npm run test:security-native` | `NATIVE CONFIG TOTAL: 8 tests, 0 failed` |
 | `npm run test:security-bundle` | `BUNDLE TOTAL: 0 failed` |
@@ -88,9 +89,6 @@ their own mailbox and use "Forgot password". In `api/edit_profile_api.php`:
 3. App versions up to 1.0.11 do not send the password with an e-mail change. Put the check behind a switch and turn it
    on when those versions are gone (raise `minimum_required_version`); the request carries no app version.
 4. At once, without a switch: mail the OLD address when the e-mail changes. Today only the new one gets a mail.
-
-Also in `api/save_tracking_log_api.php`: `display_errors` is on, so a database error goes out as HTTP 200 with an error
-page. The app now keeps and resends the log then; switch `display_errors` off there (and check the other API files).
 
 ## Runs elsewhere before release
 Shop API: its own suites, because of `logout_api`, `edit_profile_api`, `verify_tracking_password_api`,

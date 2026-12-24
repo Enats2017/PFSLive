@@ -48,6 +48,7 @@ Done so far (2026-12-24):
 | 22 | Same, but Stop in flight mode; then network on and open Livio | The log arrives on the shop after opening Livio | not tested |
 | 23 | Event with an external registration link that has several parameters: tap Register | The organiser's page opens with the right event, no `amp;` in the address | not tested |
 | 24 | Test shop with `LIVIO_TRACKING_GRANT` on: follow a private runner who is tracking, open the map; let the runner change the tracking password; wait for the next refresh | A sheet names the runner and asks the password; wrong: message; right: the runner is on the map again; closed: not asked again until the map is reopened | not tested |
+| 24b | Same switch: follow a private runner BEFORE it is turned on, turn it on, let the runner start, open the map | The sheet asks that runner's password; with the switch off no sheet ever appears | not tested |
 | 25 | E-mail change whose code expired more than 24 hours ago (set the time back on the test shop): "Resend" on the code screen | "This code can no longer be used", with what to do; not "register again" | not tested |
 | 26 | Same, `LIVIO_EMAIL_CHANGE_PASSWORD` on: "Verify now" on the Account page | The new address is in the form with the current-password field and a message | not tested |
 
