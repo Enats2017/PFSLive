@@ -1054,7 +1054,7 @@ const L = () => load('services/locationService').locationService;
     await settle();
     assert.ok(!M.store.has(PARAMS), 'old session stopped');
     const log = await g.getFullTrackingLog();
-    assert.ok(log.some((e) => e.icon === '🧹'), 'stop logged');
+    assert.ok(!log.some((e) => e.icon === '🧹'), 'its log goes with it (08.03)');
     assert.ok(!log.some((e) => e.icon === '🔁'), 'engine not resumed');
   });
   test('cold boot with a session from 2h ago → still resumed (control)', async () => {
@@ -1120,7 +1120,7 @@ const L = () => load('services/locationService').locationService;
   });
   test('HomeScreen wiring (2026-10-18): stale restore, offset gun, no pre-start fix, no home-mismatch stop, card while tracking, no-race abort', async () => {
     const s = fs.readFileSync(`${SRC}/screens/HomeScreen.tsx`, 'utf8').replace(/\r/g, '');
-    assert.ok(/if \(isStaleSession\(params, Date\.now\(\)\)\) \{[\s\S]{0,200}await stopWatching\(\);/.test(s), 'restore stops a >24h session');
+    assert.ok(/if \(isStaleSession\(params, Date\.now\(\)\)\) \{[\s\S]{0,200}await stopStaleSession\(\);/.test(s), 'restore stops a >24h session');
     assert.ok(/computeRaceStartTime\(raceData\.next_race_date, raceData\.next_race_time, serverTimeOffsetRef\.current\)/.test(s), 'gun from captured offset');
     assert.ok(!/new Date\(Date\.now\(\) \+ msUntilRace\)/.test(s), 'old formula gone');
     assert.ok(!/gpsService\.getCurrentPosition\(\)/.test(s), 'no expo-location first fix racing Transistor at start');
@@ -1329,7 +1329,7 @@ const L = () => load('services/locationService').locationService;
     assert.ok(M.store.has(PARAMS));
     await M.bg.heartbeat({});
     assert.ok(!M.store.has(PARAMS), 'stopped');
-    assert.ok((await load('services/gpsService').getFullTrackingLog()).some((e) => e.icon === '🧹' && /^Heartbeat/.test(e.msg)));
+    assert.strictEqual((await load('services/gpsService').getFullTrackingLog()).length, 0, 'its log goes with it (08.03)');
   });
   test('stale session: a live fix is NOT sent, the session stops', async () => {
     liveAnswers.length = 0; lat = 50; answerLocation();
@@ -1419,7 +1419,7 @@ const L = () => load('services/locationService').locationService;
     M.store.set('@PFSLive:sessionStartedAt', String(M.clock - 72 * HOUR));
     const g = load('services/gpsService'); await settle();
     assert.ok(!M.store.has(PARAMS));
-    assert.ok((await g.getFullTrackingLog()).some((e) => e.icon === '🧹' && /^Cold boot/.test(e.msg)));
+    assert.ok(!(await g.getFullTrackingLog()).some((e) => /^Cold boot/.test(e.msg)), 'its log goes with it (08.03)');
   });
   test('cold boot: manual-start session started 2h ago (no gun) → resumed (control)', async () => {
     M.store.set(PARAMS, JSON.stringify({ participantId: '1601', eventId: '100040', intervalSeconds: 30, raceStartTime: null, manualStart: 1 }));
@@ -3653,6 +3653,36 @@ const L = () => load('services/locationService').locationService;
       assert.strictEqual(M.store.get('@PFSLive:logUploaded'), own, "A changed B's flag");
       assert.strictEqual(upload, 1);
       await a;
+    });
+    for (const [what, answer] of [['an HTML error page sent as 200', '<br /><b>Fatal error</b>: Uncaught ErrorException'], ['success:false', { success: false, error: 'x' }], ['an empty answer', null]]) {
+      test(`[#LOG-CLEAR] ${what} is not a saved log: kept on the phone and retried`, async () => {
+        const g = load('services/gpsService');
+        await startSession('2', '12');
+        await g.addLog('x', 'only copy');
+        M.api.handler = (url) => Promise.resolve(url.includes('save_tracking_log') ? answer : { success: true, data: {}, error: null });
+        await g.finishBackgroundStop('2', '12');
+        assert.ok((await g.getFullTrackingLog()).some((e) => e.msg === 'only copy'), 'log deleted');
+        assert.notStrictEqual(M.store.get('@PFSLive:logUploaded'), '1');
+        assert.ok(M.store.has('@PFSLive:pendingFinish'), 'no retry');
+      });
+    }
+    test('[#LOG-CLEAR] a session nobody stopped (closed after 24 h) leaves no positions on the phone; a log waiting for its upload stays', async () => {
+      const g = load('services/gpsService');
+      await startSession('2', '12');
+      await g.addLog('x', 'lat:50.1 lon:4.1'); await g.flushTrackingLog();
+      M.api.posted.length = 0;
+      await g.stopStaleSession();
+      assert.ok(!M.store.has('@PFSLive:trackingParams'), 'closed');
+      assert.deepStrictEqual(logKeys(), [], 'left on the phone');
+      assert.strictEqual(M.api.posted.filter((x) => x.url.includes('save_tracking_log')).length, 0, 'a late log would count as a Stop on the shop');
+      await startSession('2', '12');
+      await g.addLog('x', 'waiting');
+      M.store.set('@PFSLive:pendingFinish', JSON.stringify({ participantId: '2', eventId: '12' }));
+      await g.stopStaleSession();
+      assert.ok((await g.getFullTrackingLog()).some((e) => e.msg === 'waiting'), 'pending log lost');
+      const src = fs.readFileSync(SRC + '/services/gpsService.ts', 'utf8').replace(/\r/g, '');
+      assert.ok(/session older than 24h, stopped`\);\s*await stopStaleSession\(\);/.test(src), 'wake / heartbeat');
+      assert.ok(/stopped instead of resumed'\);\s*await stopStaleSession\(\);/.test(src), 'cold boot');
     });
     test('[#LOG-CLEAR] HomeScreen Stop: only the owner of the claim settles it', () => {
       const s = H();

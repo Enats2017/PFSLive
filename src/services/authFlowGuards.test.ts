@@ -81,6 +81,7 @@ test('a dead registration / device-change token says "log in", others keep "regi
   assert.strictEqual(otpTokenInvalidKey('registration', 'verification_conflict'), 'tokenInvalidMaybeVerified');
   assert.strictEqual(otpTokenInvalidKey('forgot_password', 'verification_token_invalid'), 'tokenInvalid');
   assert.strictEqual(otpTokenInvalidKey('registration', 'otp_incorrect'), null);
+  assert.strictEqual(otpTokenInvalidKey('email_change', 'verification_token_invalid'), 'emailChangeExpired', 'not "register again"');
 });
 
 test('stored unverified registration: resumable only for the same email and within a week (finding 3)', () => {
@@ -371,6 +372,11 @@ test('pending-email "verify" sends ONLY the email and reports non-field failures
   const h = between(s, 'const handleVerifyPending = useCallback(', 'const handleCancelPending');
   assert.ok(/submit\(\{ email: serverPendingEmail \}, \{ onlyEmail: true \}\)/.test(h), 'whole form submitted (draft saved silently)');
   assert.ok(/pendingVerifyFailedOnField\(result\.fieldErrors\)/.test(h) && /reportSaveFailure\(/.test(h), '401 / offline shown as "address taken"');
+  // Shop 2026-12-24: a code expired for more than 24 h needs the password again.
+  const pw = h.indexOf('currentPasswordErrorCode(result.fieldErrors)');
+  assert.ok(pw > 0 && pw < h.indexOf('pendingVerifyFailedOnField('), 'password refusal shown as a general failure');
+  assert.ok(/setField\('email', serverPendingEmail\)/.test(h), 'waiting address not put in the form, so no password field');
+  for (const l of ['en', 'fr', 'nl']) assert.ok(JSON.parse(read(`i18n/OtpScreen/${l}.json`)).errors.emailChangeExpired, l);
   const hook = read('hooks/Useeditprofile.ts');
   assert.ok(/opts\?\.onlyEmail \? \{ email: effective\.email\.trim\(\)\.toLowerCase\(\) \}/.test(hook), 'payload not email-only');
 });

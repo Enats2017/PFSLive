@@ -194,6 +194,38 @@ test('grants: dropped for one runner, or all at once; also while the first read 
   await Promise.all([h.requestField(), h.clear()]);
   assert.strictEqual(await h.requestField(), null, 'a read in flight brought them back');
 });
+test('live map: a locked runner is asked once; not again by an older answer, after closing, or by a check that ends late', async () => {
+  // A minimal React: state and refs kept in slots, the hook re-run by hand.
+  const slots = []; let at = 0;
+  const React = {
+    useState: (v) => { const i = at++; if (!(i in slots)) slots[i] = v; return [slots[i], (n) => { slots[i] = typeof n === 'function' ? n(slots[i]) : n; }]; },
+    useRef: (v) => { const i = at++; if (!(i in slots)) slots[i] = { current: v }; return slots[i]; },
+    useCallback: (f) => { at++; return f; },
+  };
+  let answer; let seq = 5; let reloads = 0; const asked = []; const toasts = [];
+  const { useLockedRunner } = load('src/hooks/useLockedRunner.ts', {
+    react: React, '../../utils/toast': { toastError: (m) => toasts.push(m) },
+    '../services/followService': { followService: { verifyTrackingPassword: (id, pw) => { asked.push([id, pw]); return answer(); } } },
+  });
+  const hook = () => { at = 0; return useLockedRunner((k) => k, () => seq, () => { reloads++; }); };
+  hook().offer(undefined, 5); assert.strictEqual(hook().id, null, 'switch off');
+  hook().offer([42, 7], 5); assert.strictEqual(hook().id, 42);
+  await hook().submit('  '); assert.strictEqual(hook().error, 'follower:error.passwordRequired');
+  answer = async () => { throw new Error('wrong_password'); };
+  await hook().submit('nope'); assert.deepStrictEqual([hook().id, hook().error, hook().isVerifying], [42, 'follower:error.wrongPassword', false]);
+  answer = async () => { throw new Error('too_many_attempts'); };
+  await hook().submit('nope'); assert.strictEqual(hook().error, 'follower:error.tooManyAttempts');
+  answer = async () => true; seq = 8;
+  await hook().submit(' right ');
+  assert.deepStrictEqual([hook().id, reloads, asked[2]], [null, 1, [42, 'right']]);
+  hook().offer([42], 8); assert.strictEqual(hook().id, null, 'an answer from before the new grant');
+  hook().offer([42], 9); assert.strictEqual(hook().id, 42, 'locked again later (password changed): ask');
+  let finish; answer = () => new Promise((r) => { finish = () => r(true); });
+  const running = hook().submit('right'); hook().close();
+  hook().offer([42, 7], 10); assert.strictEqual(hook().id, 7, 'closed: not asked again, the next runner is');
+  finish(); await running;
+  assert.deepStrictEqual([hook().id, reloads], [7, 1], 'the late check touched the next sheet');
+});
 test('grants: gone after a logout and after another account logs in; kept when the same account logs in again', async () => {
   const { store, AS } = grantStorage();
   const secure = new Map(); let cleared = 0;

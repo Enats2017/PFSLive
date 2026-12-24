@@ -8,6 +8,7 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
+import * as TG from './trackingGrants';
 import { parseIssuedGrant, pruneGrants, withGrant, grantsRequestField, MAX_GRANTS, MAX_GRANT_LENGTH } from './trackingGrants';
 
 let passed = 0;
@@ -42,11 +43,14 @@ test('switch on: the grant is kept per customer_app_id and sent as {"<id>": "<gr
   assert.deepStrictEqual(grantsRequestField(map, NOW), { '42': G });
 });
 
-test('expired grants are dropped and never sent', () => {
+test('an expired grant is still sent for 30 days (the server shows nothing for it, but then lists the runner in tracking_locked), and dropped after', () => {
   const map = withGrant(withGrant({}, 42, { grant: G, expires: NOW + 10 }, NOW), 7, { grant: 'x.y', expires: NOW + 1000 }, NOW);
-  assert.deepStrictEqual(grantsRequestField(map, NOW + 10), { '7': 'x.y' }, 'expires == now is expired (server: e > now)');
-  assert.strictEqual(grantsRequestField(map, NOW + 1000), null);
-  assert.strictEqual(parseIssuedGrant({ grant: G, grant_expires: NOW - 1 }, NOW), null);
+  const D30 = 30 * 86400;
+  assert.deepStrictEqual(grantsRequestField(map, NOW + 5000), { '42': G, '7': 'x.y' });
+  assert.deepStrictEqual(grantsRequestField(map, NOW + 10 + D30), { '7': 'x.y' }, 'the server ignores it from then on');
+  assert.strictEqual(grantsRequestField(map, NOW + 1000 + D30), null);
+  // A phone clock that runs ahead: the grant just issued is kept, or the question would come back for ever.
+  assert.ok(parseIssuedGrant({ grant: G, grant_expires: NOW - 3600 }, NOW));
 });
 
 test('a newer grant for the same runner replaces the old one', () => {
@@ -91,6 +95,33 @@ test('get_live_tracking_data sends tracking_grants only when there are any', () 
   assert.ok(/const trackingGrants = await trackingGrantStore\.requestField\(\);\s*if \(trackingGrants\) \{\s*requestBody\.tracking_grants = trackingGrants;/.test(s), 'tracking_grants not sent / sent empty');
   const at = s.indexOf('requestBody.tracking_grants');
   assert.ok(at > 0 && at < s.indexOf('JSON.stringify(requestBody)'), 'set after the body is serialised');
+});
+
+test('tracking_locked: the first listed runner not yet answered; absent or malformed = nobody', () => {
+  const next = (TG as any).nextLockedRunner;
+  const none = () => false;
+  assert.strictEqual(next([42, 7], none), 42);
+  assert.strictEqual(next(['42', 7], (id: number) => id === 42), 7);
+  assert.strictEqual(next([42], () => true), null);
+  for (const v of [undefined, null, [], 'x', {}, [0, -1, 'a', null, 1.5]]) assert.strictEqual(next(v, none), null, JSON.stringify(v));
+});
+
+test('live map: asks the password again for a locked runner, once per visit, and reloads with the new grant', () => {
+  const h = read('hooks/useLockedRunner.ts');
+  assert.ok(/followService\.verifyTrackingPassword\(/.test(h) && !/console\./.test(h), 'verify call / no logging');
+  assert.ok(/nextLockedRunner\(/.test(h));
+  const s = read('screens/LiveTrackingScreen.tsx');
+  const applied = s.indexOf('lastAppliedSeq.current = seq;');
+  const offer = s.indexOf('lockedRunner.offer(response.data.tracking_locked, seq)');
+  assert.ok(applied > 0 && offer > applied, 'only an answer that is applied may ask');
+  assert.ok(/<TrackingPasswordModal\s+visible=\{isFocused && lockedRunner\.id !== null\}/.test(s), 'sheet');
+});
+
+test('the map texts exist in en, fr and nl', () => {
+  for (const l of ['en', 'fr', 'nl']) {
+    const m = JSON.parse(read(`i18n/SettingScreen/${l}.json`)).passwordModal;
+    assert.ok(m.mapSubtitle && m.mapSubtitle.includes('{{name}}') && m.mapSubtitleNoName && m.mapSubmit, l);
+  }
 });
 
 test('too_many_attempts on the password sheet has its own message', () => {
