@@ -3,9 +3,9 @@
 **NOT YET TESTED END TO END. Not ready to hand over.** After every step below was run, replace this block with:
 `Tested by us end to end on <date>, fix/cyber-audit-apps-v0.1 <commit>`.
 
-Done so far (2026-12-24, commit 6755586):
-- Command line: type check and the test suites, see `docs/cyber-audit-app-deploy.md`.
-- iOS cloud simulator, existing development build 1.0.10 with this branch's JavaScript and a mock server: the app
+Done so far (2026-12-24):
+- Command line, commit 5f808f4: type check and all 31 test suites (30 pass, `test:growth` has 1 known failure), see `docs/cyber-audit-app-deploy.md`.
+- iOS cloud simulator, commit d26ea22, existing development build 1.0.10 with this branch's JavaScript and a mock server: the app
   starts; Home and Login (logged out, English) show correctly. **Nothing else was reached**, no login was completed.
 
 ## Before you start
