@@ -1,0 +1,46 @@
+# Security and test checks on every change (cyber audit 11.02 / 11.03).
+# No secrets, no .env and no store or EAS access: read-only on the repository.
+# To make a red run block a merge: GitHub > Settings > Branches > master >
+# require a pull request + the status checks "tests" and "dependencies".
+name: checks
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      # Actions are pinned to a commit, not a tag somebody could move.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20.19.4
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit
+      - run: npm run i18n-check
+      - run: npm run test:all
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20.19.4
+      # A critical advisory stops the change. The high ones left need an Expo SDK
+      # upgrade (docs/cyber-audit-app-deploy.md); lower this to high after it.
+      - run: npm audit --package-lock-only --audit-level=critical
+      # The list of what is inside a build (SBOM), printed in the run's log.
+      - run: npm sbom --package-lock-only --omit=dev --sbom-format=cyclonedx
