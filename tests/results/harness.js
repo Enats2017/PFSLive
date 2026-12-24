@@ -147,6 +147,8 @@ const overrides = {
   axios: {
     __esModule: true,
     default: {
+      // api.ts registers a 401 interceptor on the default instance too.
+      interceptors: { request: { use() {} }, response: { use() {} } },
       create: () => ({
         interceptors: { request: { use() {} }, response: { use() {} } },
         post: (url, data, cfg) => (M.axiosPost ? M.axiosPost(url, data, cfg) : Promise.reject(new Error('no axios mock'))),
