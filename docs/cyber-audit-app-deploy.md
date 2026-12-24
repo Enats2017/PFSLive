@@ -25,6 +25,22 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 | 08.03 permissions | Microphone and "draw over other apps" removed; purpose texts in English, Dutch, French | `app.config.js`, `locales/` |
 | 11.02 dependencies | `npm audit fix` without major versions: 52 to 25 advisories, 0 critical | `package-lock.json` |
 
+## State per audit control, app only (checked 2026-12-24)
+| Control | State | Why |
+|---|---|---|
+| 06.04 | PASS in code | Every network call has a deadline, links checked |
+| 08.02 (in transit) | PASS in code | https only in store builds |
+| 05.03 | PASS in code | Purchase confirmed by the shop, refusal final, no double confirmation |
+| 06.02 | PARTIAL | No keys or tokens in app or logs; token expiry is a server switch, still off |
+| 05.04 | PARTIAL | Private tracking and stop work; the grant switch is off, its app part is not ready |
+| 08.03 | PARTIAL | The tracking log with positions stays on the phone until the next Start, also after upload |
+| 08.04 | PARTIAL | Deletion runs on the website; the end of login and push on the phone was not tested |
+| 10.03 | PARTIAL | App part done; the shop must enforce the e-mail check; no Log out button (your choice) |
+| 11.02 | PARTIAL | Suites exist but nobody is forced to run them: no CI in this repo; 13 high advisories left |
+| 11.03 | PARTIAL | Lock file in use; builds not signed for OTA, no SBOM |
+| 11.04 | PARTIAL | Test steps written, not run on a phone |
+| 11.01, 11.05, 10.01, 10.02, 12.x | not in the code | GitHub settings, access, penetration test, AI policy: management evidence |
+
 ## Build steps (run by you)
 1. Merge, then raise `version` in `app.config.js`. `test:growth` still expects runtime 1.0.9 (known failure): change
    that line to the new live version.
@@ -46,7 +62,7 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 ## Checks after release
 | Check | Exact answer |
 |---|---|
-| `npm run test:security-app` | `SECURITY APP TOTAL: 16 passed, 0 failed` |
+| `npm run test:security-app` | `SECURITY APP TOTAL: 17 passed, 0 failed` |
 | `npm run test:security-native` | `NATIVE CONFIG TOTAL: 8 tests, 0 failed` |
 | `npm run test:security-bundle` | `BUNDLE TOTAL: 0 failed` |
 | `adb logcat -s ReactNativeJS` while using the store app | no lines from Livio |
