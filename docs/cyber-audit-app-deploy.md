@@ -8,10 +8,9 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
    `@react-native-firebase` went from 26.1.0 to 26.4.2. `version` is still 1.0.11, the same as the store builds, and
    `runtimeVersion` follows it: an `eas update` from this branch would reach those phones with JavaScript that does
    not match their native code. Raise `version` in `app.config.js` first.
-2. **The shop goes first.** Log out on the server, the current-password check and the purchase refusal
-   (`sandbox_not_allowed`) live on the shop branch `fix/cyber-audit-2-v0.1`; `tracking_locked` and
-   `LIVIO_EMAIL_CHANGE_PASSWORD` only on `fix/cyber-audit-v0.1` (47f4bdff0, not pushed on 2026-12-24). **No shop branch
-   has all of it yet: the shop merges the two first.** The app also works with the old shop.
+2. **The shop goes first**, with its three switches off. Everything the app needs is on the shop branch
+   `fix/cyber-audit-2-v0.1` from commit bc66ac95e (both shop audit branches merged; local only, not pushed on
+   2026-12-24). The app also works with the old shop.
 3. **Apple review buys in Sandbox.** If `LIVIO_APPLE_SANDBOX_ACCOUNTS` is set on the shop, it must contain the review
    account, otherwise the reviewer's purchase is refused.
 
@@ -67,8 +66,9 @@ Store notes: "Security and stability improvements." In the Play data-safety form
   reads `password_protected` from the event's follow list (one call per 5 minutes, only with the switch on).
   **Not asked:** such a fan in a custom event (that list covers partner events only) and people on an older app
   version; they must unfollow and follow again. Decide the date with the client.
-  If the shop ever changes the secret that signs the grants, the app is not told: fans then see no position and are not
-  asked, for up to 30 days, unless they unfollow and follow the runner again.
+  Never replace the shop's `LIVIO_TRACKING_GRANT_SECRET` unless a leak forces it (the shop does not accept the old one,
+  on purpose): the app is not told, so fans then see no position and are not asked, for up to 30 days, unless they
+  unfollow and follow the runner again.
 
 ## Checks after release
 | Check | Exact answer |
@@ -81,8 +81,9 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 | Android, App info, Permissions | no Microphone |
 
 ## Shop part of the e-mail change (10.03)
-Built by the shop agent on `fix/cyber-audit-v0.1`, not live yet: `edit_profile_api.php` checks `current_password` for a
-new address, "Verify now" needs none until 24 hours after the code expired, and the old address gets a warning mail.
+Built by the shop agent on `fix/cyber-audit-2-v0.1` (bc66ac95e), not live yet: `edit_profile_api.php` checks
+`current_password` for a new address, and the old address gets a warning mail. Only "Verify now" needs none: it sends
+back exactly the waiting address, until 24 hours after its code expired. A password that is sent is always checked.
 Until it is live **and** `LIVIO_EMAIL_CHANGE_PASSWORD` is on, a stolen login or an older app can still change the
 address without the password. App versions up to 1.0.11 never send it: turn the switch on when those are gone (raise
 `minimum_required_version`). Only then is control 10.03 done.

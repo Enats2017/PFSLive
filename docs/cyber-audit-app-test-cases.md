@@ -15,8 +15,14 @@ Done so far (2026-12-24):
 
 ## Before you start
 - Preview build of this branch on one iPhone and one Android phone, connected to a test shop that runs
-  `fix/cyber-audit-2-v0.1` **merged with** `fix/cyber-audit-v0.1`: the first alone fails steps 24, 24b and 26, the
-  second alone step 20. Never the live shop.
+  `fix/cyber-audit-2-v0.1` at bc66ac95e or later. Never the live shop.
+- The test shop is `larssie_cyber2` on the development PC. A phone can not open `localhost`: build with
+  `EXPO_PUBLIC_API_URL` on the PC's own network address, phone and PC on the same Wi-Fi. Development and preview builds
+  allow http, a store build does not.
+- Private runner there: 990123, public runner: 990124, custom event 100149. **Step 24b needs a partner event**: the app
+  does not ask in a custom event (known limit).
+- A grant lives 2 minutes on that test shop (12 hours by default), so in steps 24 and 24b the sheet comes back about
+  2 minutes after a right password. That is correct there.
 - One test account (A) and one account that may be deleted, on another phone. Do not use your own account.
 
 | # | Do | Expect | Tested |
@@ -49,8 +55,8 @@ Done so far (2026-12-24):
 | 22 | Same, but Stop in flight mode; then network on and open Livio | The log arrives on the shop after opening Livio | not tested |
 | 23 | Event with an external registration link that has several parameters: tap Register | The organiser's page opens with the right event, no `amp;` in the address | not tested |
 | 24 | Test shop with `LIVIO_TRACKING_GRANT` on: follow a private runner who is tracking, open the map; let the runner change the tracking password; wait for the next refresh | A sheet names the runner and asks the password; wrong: message; right: the runner is on the map again; closed: not asked again until the map is reopened | not tested |
-| 24b | Same switch: follow a private runner BEFORE it is turned on, turn it on, let the runner start, open the map | The sheet asks that runner's password; with the switch off no sheet ever appears | not tested |
-| 25 | E-mail change whose code expired more than 24 hours ago (set the time back on the test shop): "Resend" on the code screen | "This code can no longer be used", with what to do; not "register again" | not tested |
+| 24b | Same switch: in a partner event, follow a private runner BEFORE it is turned on, turn it on, let the runner start, open the map | The sheet asks that runner's password; with the switch off no sheet ever appears | not tested |
+| 25 | E-mail change whose code expired more than 24 hours ago (set the time back on the test shop with the shop agent's `age_email_change.php`): "Resend" on the code screen | "This code can no longer be used", with what to do; not "register again" | not tested |
 | 26 | Same, `LIVIO_EMAIL_CHANGE_PASSWORD` on: "Verify now" on the Account page | The new address is in the form with the current-password field and a message | not tested |
 
 There is no Log out step: the app has no Log out button.
