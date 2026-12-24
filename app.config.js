@@ -1,4 +1,12 @@
+const fs = require('fs');
+const path = require('path');
 const purposeTexts = require('./locales/en.json').ios;
+
+// ✅ Signed updates (cyber audit 11.03): with this PUBLIC certificate in the repo, a build only accepts an
+// `eas update` signed with its private key (kept by the owner, never here). No file = unsigned, as before.
+// Steps: docs/cyber-audit-app-deploy.md. Adding, replacing or removing it needs a new `version` + store build.
+const UPDATE_CERTIFICATE = './certs/certificate.pem';
+const signsUpdates = fs.existsSync(path.join(__dirname, UPDATE_CERTIFICATE));
 
 export default ({ config }) => {
   const mapboxDownloadToken = process.env.RNMAPBOX_MAPS_DOWNLOAD_TOKEN;
@@ -236,6 +244,10 @@ export default ({ config }) => {
     updates: {
       url: "https://u.expo.dev/e72144dd-72cd-47f1-8409-125734130233",
       fallbackToCacheTimeout: 5000,  // ← add this line
+      ...(signsUpdates && {
+        codeSigningCertificate: UPDATE_CERTIFICATE,
+        codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" },
+      }),
     },
     runtimeVersion: {
       policy: "appVersion"

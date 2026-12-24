@@ -3,7 +3,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
 
 const FORBIDDEN = /(^|\/)(\.env(\..*)?|google-services\.json|GoogleService-Info\.plist|credentials\.json|[^/]*service-?account[^/]*\.json|config\.php|[^/]*\.(jks|keystore|p12|p8|pem|mobileprovision))$/i;
@@ -17,7 +17,10 @@ const SHAPES = {
   'GitHub token': /\b(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60})/,
   'Slack token': /\bxox[abprs]-[A-Za-z0-9-]{20}/,
 };
-const isForbidden = (f) => FORBIDDEN.test(f) && !/(^|\/)\.env\.(example|sample)$/i.test(f);
+// The public certificate the app checks updates with (11.03): the one .pem that may be here, and only as a certificate.
+const UPDATE_CERT = 'certs/certificate.pem';
+const isForbidden = (f) => FORBIDDEN.test(f) && !/(^|\/)\.env\.(example|sample)$/i.test(f) && f !== UPDATE_CERT;
+const isIgnored = (f) => spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: ROOT }).status === 0;
 const shapesIn = (text) => Object.keys(SHAPES).filter((k) => SHAPES[k].test(text));
 
 let failed = 0;
@@ -27,10 +30,18 @@ const test = (name, fn) => {
 const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
 
 test('self-test: the scan finds what it must find', () => {
-  for (const f of ['.env', 'a/.env.local', 'google-services.json', 'x/key.p8', 'my-service-account.json']) assert.ok(isForbidden(f), f);
+  for (const f of ['.env', 'a/.env.local', 'google-services.json', 'x/key.p8', 'my-service-account.json', 'certs/private-key.pem', 'keys/certificate.pem']) assert.ok(isForbidden(f), f);
   for (const f of ['.env.example', 'src/environment.ts', 'package.json']) assert.ok(!isForbidden(f), f);
   assert.deepStrictEqual(shapesIn('x = "AKIA' + 'A'.repeat(16) + '"'), ['AWS key']);
   assert.deepStrictEqual(shapesIn('-----BEGIN PRIVATE' + ' KEY-----\n' + 'M'.repeat(30)), ['private key']);
+});
+test('update signing: git takes the public certificate and ignores the private key', () => {
+  assert.ok(!isIgnored(UPDATE_CERT), 'certificate ignored: a build from git would silently be unsigned');
+  for (const f of ['certs/private-key.pem', 'certs/public-key.pem', 'keys/private-key.pem', 'private-key.pem']) assert.ok(isIgnored(f), `${f} not ignored`);
+  const p = path.join(ROOT, UPDATE_CERT);
+  if (!fs.existsSync(p)) return;
+  assert.ok(tracked.includes(UPDATE_CERT), 'certificate exists but is not committed');
+  assert.match(fs.readFileSync(p, 'utf8').trim(), /^-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----$/, 'something else than one certificate in it');
 });
 test('no secret file is tracked by git', () => assert.deepStrictEqual(tracked.filter(isForbidden), []));
 test('no key or token in a tracked text file', () => {

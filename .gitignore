@@ -29,6 +29,8 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+# the public certificate that checks updates (never the private key)
+!/certs/certificate.pem
 
 # typescript
 *.tsbuildinfo

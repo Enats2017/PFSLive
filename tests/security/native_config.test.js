@@ -1,7 +1,7 @@
 // Cyber audit, app side: what app.config.js + every plugin resolve to (permissions, cleartext, purpose texts).
 //   node tests/security/native_config.test.js
 // Runs Expo's own introspection on a temp copy of the config with DUMMY Google files and no .env, so no
-// real key file is ever opened. ~20 s (the three environments run side by side).
+// real key file is ever opened. ~20 s (the four runs go side by side).
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -10,9 +10,11 @@ const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..', '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'livio-native-'));
-const link = path.join(dir, 'node_modules');
+const signedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'livio-native-signed-'));
+const CERT = '-----BEGIN CERTIFICATE-----\nDUMMYCERT\n-----END CERTIFICATE-----\n';
 
-function setup() {
+function setup(dir) {
+  const link = path.join(dir, 'node_modules');
   for (const f of ['app.config.js', 'package.json']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
   for (const d of ['plugins', 'assets', 'locales']) {
     if (fs.existsSync(path.join(ROOT, d))) fs.cpSync(path.join(ROOT, d), path.join(dir, d), { recursive: true });
@@ -21,12 +23,13 @@ function setup() {
   fs.writeFileSync(path.join(dir, 'dummy.plist'), '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>DUMMY</key><string>x</string></dict></plist>\n');
   fs.symlinkSync(path.join(ROOT, 'node_modules'), link, 'junction');
 }
-function cleanup() {
+function cleanup(dir) {
+  const link = path.join(dir, 'node_modules');
   try { fs.unlinkSync(link); } catch { /* not made */ }        // the link first, never its target
   if (!fs.existsSync(link)) fs.rmSync(dir, { recursive: true, force: true });
 }
-const introspect = (env) => new Promise((resolve, reject) => {
-  const p = spawn(process.execPath, [path.join(link, 'expo/bin/cli'), 'config', '--type', 'introspect', '--json'], {
+const introspect = (env, dir) => new Promise((resolve, reject) => {
+  const p = spawn(process.execPath, [path.join(dir, 'node_modules', 'expo/bin/cli'), 'config', '--type', 'introspect', '--json'], {
     cwd: dir,
     env: { ...process.env, EXPO_NO_DOTENV: '1', EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_ENV: env, GOOGLE_SERVICES_PLIST: './dummy.plist', GOOGLE_SERVICES_JSON: './dummy.json' },
   });
@@ -40,13 +43,28 @@ const introspect = (env) => new Promise((resolve, reject) => {
     const m = r.android.manifest.manifest;
     const perms = (m['uses-permission'] || []).filter((x) => x.$['tools:node'] !== 'remove').map((x) => x.$['android:name'].split('.').pop());
     const removed = (m['uses-permission'] || []).filter((x) => x.$['tools:node'] === 'remove').map((x) => x.$['android:name'].split('.').pop());
-    resolve({ cfg, perms, removed, app: m.application[0].$, plist: r.ios.infoPlist });
+    const meta = Object.fromEntries((m.application[0]['meta-data'] || []).map((x) => [x.$['android:name'], x.$['android:value']]));
+    resolve({ cfg, perms, removed, app: m.application[0].$, meta, plist: r.ios.infoPlist, expoPlist: r.ios.expoPlist });
   });
 });
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
-let prod; let preview; let unset;
+let prod; let preview; let unset; let signed;
+
+// 11.03: the certificate is public and comes from the user; the private key never enters the repo.
+test('certs/certificate.pem present: Android and iOS only accept updates signed with its key', () => {
+  assert.strictEqual(signed.meta['expo.modules.updates.CODE_SIGNING_CERTIFICATE'], CERT);
+  const want = { keyid: 'main', alg: 'rsa-v1_5-sha256' };
+  assert.deepStrictEqual(JSON.parse(signed.meta['expo.modules.updates.CODE_SIGNING_METADATA']), want);
+  assert.strictEqual(signed.expoPlist.EXUpdatesCodeSigningCertificate, CERT);
+  assert.deepStrictEqual(signed.expoPlist.EXUpdatesCodeSigningMetadata, want);
+});
+test('no certificate: the build still resolves and is unsigned, as today', () => {
+  assert.ok(!('expo.modules.updates.CODE_SIGNING_CERTIFICATE' in prod.meta));
+  assert.ok(!prod.expoPlist.EXUpdatesCodeSigningCertificate);
+  assert.strictEqual(signed.expoPlist.EXUpdatesURL, prod.expoPlist.EXUpdatesURL);
+});
 
 test('production: no cleartext on Android, no ATS exception on iOS', () => {
   assert.strictEqual(prod.app['android:usesCleartextTraffic'], 'false');
@@ -108,14 +126,16 @@ test('iOS purpose texts exist in English, Dutch and French', () => {
 (async () => {
   let failed = 0;
   try {
-    setup();
-    [prod, preview, unset] = await Promise.all([introspect('production'), introspect('preview'), introspect('')]);
+    setup(dir); setup(signedDir);
+    fs.mkdirSync(path.join(signedDir, 'certs'));
+    fs.writeFileSync(path.join(signedDir, 'certs', 'certificate.pem'), CERT);
+    [prod, preview, unset, signed] = await Promise.all([introspect('production', dir), introspect('preview', dir), introspect('', dir), introspect('production', signedDir)]);
     for (const t of tests) {
       try { await t.fn(); console.log(`  PASS  ${t.name}`); }
       catch (e) { failed++; console.log(`  FAIL  ${t.name}\n        ${String(e.message).split('\n').slice(0, 3).join('\n        ')}`); }
     }
   } catch (e) { failed++; console.log(`  FAIL  introspection\n        ${e.message}`); }
-  finally { cleanup(); }
+  finally { cleanup(dir); cleanup(signedDir); }
   console.log(`\nNATIVE CONFIG TOTAL: ${tests.length} tests, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();
