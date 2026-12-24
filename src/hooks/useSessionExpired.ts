@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { tokenService } from '../services/tokenService';
 import { useAuth } from '../context/AuthContext';
+import { claimLoginReset } from '../services/sessionExpiry';
 
 /**
  * The action offered alongside the "Session Expired" error screen.
@@ -13,6 +14,8 @@ import { useAuth } from '../context/AuthContext';
  *
  * The setTimeout is load-bearing: logout() remounts the navigator, and
  * resetting in the same tick targets the stack that is about to be torn down.
+ * claimLoginReset: the 401 handler (sessionExpiry.ts) may have just sent the user
+ * there itself - one navigation, not two.
  */
 export function useSessionExpired(): () => Promise<void> {
   const navigation = useNavigation<any>();
@@ -22,7 +25,7 @@ export function useSessionExpired(): () => Promise<void> {
     await tokenService.removeToken();
     logout();
     setTimeout(() => {
-      navigation.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
+      if (claimLoginReset()) navigation.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
     }, 50);
   }, [logout, navigation]);
 }

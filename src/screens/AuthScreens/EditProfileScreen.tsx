@@ -769,6 +769,18 @@ const EditProfileScreen = () => {
                         subtitle={t('profile:sections.password_hint')}
                     />
 
+                    {/* Asked with a new password (cyber audit item 13). */}
+                    <FloatingLabelInput
+                        label={t('profile:labels.current_password')}
+                        value={form.currentPassword}
+                        onChangeText={(v) => setField('currentPassword', v)}
+                        iconName="key-outline"
+                        isPassword
+                        editable={!loading}
+                        error={!!errors.currentPassword}
+                        errorMessage={errors.currentPassword}
+                    />
+
                     <FloatingLabelInput
                         label={t('profile:labels.new_password')}
                         value={form.password}

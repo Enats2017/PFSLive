@@ -54,6 +54,7 @@ import { AuthContext } from '../context/AuthContext';
 import { navigationRef } from './navigationRef';
 import { clearPendingRegistration } from '../hooks/usePendingRegistration';
 import { useAppleRecovery } from '../hooks/useAppleRecovery';
+import { setSessionEndedHandler } from '../services/sessionExpiry';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -107,6 +108,21 @@ export const AppNavigator: React.FC = () => {
     // just logged out.
     await analyticsService.clearUserIdentity();
   }, []);
+
+  // ✅ A 401 on any authenticated call ends the session through THIS logout
+  // (cyber audit item 13, services/sessionExpiry.ts), so it clears exactly
+  // what every other logout clears. Above the early return (hook order).
+  useEffect(() => {
+    setSessionEndedHandler({
+      logout,
+      resetToLogin: () => {
+        if (navigationRef.isReady()) {
+          navigationRef.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
+        }
+      },
+    });
+    return () => setSessionEndedHandler(null);
+  }, [logout]);
 
   if (isLoggedIn === null) {
     return (

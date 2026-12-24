@@ -30,6 +30,8 @@
     "deviceNotAllowed": "Dit account is gekoppeld aan een ander apparaat. Neem contact op met support om uw account over te zetten.",
     "tokenFailedTitle": "Inlogfout",
     "tokenFailed": "Kan inloggen niet voltooien. Probeer het opnieuw.",
+    "tooManyAttemptsTitle": "Te veel pogingen",
+    "tooManyAttempts": "Te veel onjuiste wachtwoorden. Wacht 15 minuten en probeer het opnieuw.",
     "noConnectionTitle": "Geen Internetverbinding",
     "noConnection": "Controleer uw internetverbinding en probeer het opnieuw.",
     "genericErrorTitle": "Fout",

@@ -1,6 +1,7 @@
 import { API_CONFIG, getApiEndpoint, getDeviceId } from '../constants/config';
 import { getCurrentLanguageId } from '../i18n';
 import { tokenService } from './tokenService';
+import { notifyUnauthorized } from './sessionExpiry';
 
 // ── Interfaces ────────────────────────────────────────────────────
 export interface Settings {
@@ -45,6 +46,8 @@ class SettingsService {
             }
         );
         if (!response.ok) {
+            // fetch, not apiClient: report the 401 here (cyber audit item 13).
+            if (response.status === 401) notifyUnauthorized(token);
             throw new Error(`HTTP error! status: ${response.status}`);
         }
         const json = await response.json();

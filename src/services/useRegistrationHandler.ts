@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { tokenService } from '../services/tokenService';
+import { claimLoginReset, unauthorizedSettled } from './sessionExpiry';
 import {
   eventDetailService,
   Distance,
@@ -147,11 +148,14 @@ const useRegistrationHandler = (
   const handleUnauthorized = useCallback(async (keepDistanceId?: number) => {
     await tokenService.removeToken();
     await logout();
+    // The app-wide 401 logout (sessionExpiry.ts) runs alongside this one and
+    // clears pending Connects too: save only after it is done.
+    await unauthorizedSettled();
     if (keepDistanceId !== undefined) {
       await savePendingRegistration(product_app_id, keepDistanceId, event_name);
     }
     setTimeout(() => {
-      navigation.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
+      if (claimLoginReset()) navigation.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
     }, 50);
   }, [logout, product_app_id, event_name]);
 

@@ -169,6 +169,8 @@ export const API_CONFIG = {
   ENDPOINTS: {
     // Auth
     LOGIN: "/login_api.php",
+    // Revokes THIS request's Bearer token server-side (cyber audit item 13).
+    LOGOUT: "/logout_api.php",
     REGISTER: "/register_api.php",
     VERIFY_OTP: "/verify_otp_api.php", // ← add
     RESEND_OTP: "/resent_otp_api.php",

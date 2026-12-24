@@ -1,5 +1,7 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from "axios";
 import { API_CONFIG } from "../constants/config";
+import { bearerFromHeaders } from "./unauthorizedGuard";
+import { notifyUnauthorized } from "./sessionExpiry";
 
 export type ErrorType = "network" | "server" | "empty";
 
@@ -56,6 +58,26 @@ export interface ApiResponse<T> {
   error?: string;
 }
 
+// ✅ A 401 on a request sent with a user token logs this phone out locally
+// and lands on LoginScreen, once (cyber audit item 13, sessionExpiry.ts).
+// Runs in the interceptor, i.e. before the caller's own catch, so a caller
+// that saves something after its logout can wait for unauthorizedSettled().
+// postRaw callers are covered too: the interceptor sees the 4xx first.
+function reportUnauthorized(error: any): void {
+  if (error?.response?.status === 401) {
+    notifyUnauthorized(bearerFromHeaders(error.config?.headers));
+  }
+}
+
+// The services that call axios directly (authService, otpService,
+// trackingStartService, feedbackApi, Fanemailservice, HomeScreen's home fetch)
+// use the default instance, which an axios.create() client does not share
+// interceptors with. Registered once, at module load.
+axios.interceptors.response.use(undefined, (error) => {
+  reportUnauthorized(error);
+  return Promise.reject(error);
+});
+
 class ApiClient {
   private client: AxiosInstance;
 
@@ -93,6 +115,7 @@ class ApiClient {
         return response;
       },
       (error) => {
+        reportUnauthorized(error);
         return Promise.reject(error);
       },
     );

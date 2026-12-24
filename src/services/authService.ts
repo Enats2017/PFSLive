@@ -4,6 +4,7 @@ import { API_CONFIG, getApiEndpoint, getDeviceId } from "../constants/config";
 import { tokenService } from "./tokenService";
 import { getCurrentLanguageId } from "../i18n";
 import { tokenIssueGate } from "./authFlowGuards";
+import { markSessionEnded } from "./sessionExpiry";
 
 // ✅ TYPES
 export interface LoginRequest {
@@ -316,9 +317,44 @@ export const authService = {
 
   /**
    * Logout user
+   *
+   * ✅ The server revokes this phone's token first (logout_api.php, cyber audit
+   * item 13), best effort: offline, a timeout or an already dead token (401)
+   * still logs out locally. markSessionEnded first, so that 401 is not taken
+   * for a session expiry (sessionExpiry.ts). Callers still call AuthContext
+   * logout() afterwards, as every logout does.
    */
   async logout(): Promise<void> {
     try {
+      const token = await tokenService.getToken().catch(() => null);
+      if (token) {
+        markSessionEnded(token);
+        // Hard 6 s ceiling: axios's timeout misses a half-open socket, and the
+        // local logout must never wait on the network.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            axios.post(
+              getApiEndpoint(API_CONFIG.ENDPOINTS.LOGOUT),
+              {},
+              {
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${token}`,
+                },
+                timeout: 5000,
+              },
+            ),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => reject(new Error("logout_timeout")), 6000);
+            }),
+          ]);
+        } catch (error) {
+          if (API_CONFIG.DEBUG) console.log("⚠️ logout_api failed, logging out locally anyway");
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
       await tokenService.removeToken();
       if (API_CONFIG.DEBUG) {
         console.log("✅ Logout successful");

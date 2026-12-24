@@ -30,6 +30,8 @@
     "deviceNotAllowed": "Ce compte est lié à un autre appareil. Veuillez contacter le support pour transférer votre compte.",
     "tokenFailedTitle": "Erreur de Connexion",
     "tokenFailed": "Impossible de terminer la connexion. Veuillez réessayer.",
+    "tooManyAttemptsTitle": "Trop de tentatives",
+    "tooManyAttempts": "Trop de mots de passe incorrects. Veuillez patienter 15 minutes et réessayer.",
     "noConnectionTitle": "Pas de Connexion Internet",
     "noConnection": "Veuillez vérifier votre connexion Internet et réessayer.",
     "genericErrorTitle": "Erreur",

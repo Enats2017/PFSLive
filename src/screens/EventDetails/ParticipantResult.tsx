@@ -27,6 +27,7 @@ import { eventDetailService, RaceResultData } from '../../services/eventDetailSe
 import { API_CONFIG } from '../../constants/config';
 import { clearPendingRegistration, savePendingRegistration } from '../../hooks/usePendingRegistration';
 import { tokenService } from '../../services/tokenService';
+import { claimLoginReset, unauthorizedSettled } from '../../services/sessionExpiry';
 import { useAuth } from '../../context/AuthContext';
 import RegistrationModal from '../../components/RegistrationModal';
 import { classifyCallError, thisIsMeOutcome } from './registrationFlow';
@@ -142,11 +143,14 @@ const ParticipantResult = () => {
   const handleSessionExpired = useCallback(async () => {
     await tokenService.removeToken();
     await logout();
+    // The app-wide 401 logout (sessionExpiry.ts) runs alongside this one and
+    // clears pending Connects too: save only after it is done.
+    await unauthorizedSettled();
     if (product_app_id && product_option_value_app_id) {
       await savePendingRegistration(product_app_id, product_option_value_app_id, params?.event_name ?? '');
     }
     setTimeout(() => {
-      navigation.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
+      if (claimLoginReset()) navigation.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
     }, 50);
   }, [product_app_id, product_option_value_app_id, params?.event_name, logout, navigation]);
 

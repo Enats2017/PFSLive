@@ -172,6 +172,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           setErrors({ email: t('login:errors.accountNotFound') });
           toastError(t('login:errors.accountNotFoundTitle'), t('login:errors.accountNotFound'));
           break;
+        // 5 wrong passwords for this email in 15 min (login_api.php login_limit)
+        case 'too_many_attempts':
+          setErrors({ password: t('login:errors.tooManyAttempts') });
+          toastError(t('login:errors.tooManyAttemptsTitle'), t('login:errors.tooManyAttempts'));
+          break;
         default:
           if (error.request && !error.response) {
             toastError(t('login:errors.noConnectionTitle'), t('login:errors.noConnection'));
@@ -259,6 +264,14 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           toastError(
             t('login:errors.invalidCredentialsTitle'),
             t('login:errors.invalidCredentials'),
+          );
+          break;
+        // Shares the login's wrong-password lockout (device_change_request_api.php)
+        case 'too_many_attempts':
+          setErrors({ password: t('login:errors.tooManyAttempts') });
+          toastError(
+            t('login:errors.tooManyAttemptsTitle'),
+            t('login:errors.tooManyAttempts'),
           );
           break;
         default:

@@ -29,6 +29,8 @@ export interface EditProfileForm {
     country_iso: string
     password: string
     confirmPassword: string
+    // ✅ Asked with a new password (cyber audit item 13); never drafted or restored.
+    currentPassword: string
     language_id: number  // ✅ 1=English, 2=Dutch, 3=French
     // ✅ Only ever shown and sent when the dob being saved lands at 13 to 17
     parentConsent: boolean
@@ -55,6 +57,8 @@ const fieldErrorMap: Partial<Record<FieldError, keyof EditProfileForm>> = {
     country_not_found: 'countryName',
     password_too_short: 'password',
     password_too_long: 'password',
+    current_password_incorrect: 'currentPassword',
+    too_many_attempts: 'currentPassword',
     email_invalid: 'email',
     email_too_long: 'email',
     email_already_taken: 'email',
@@ -72,6 +76,7 @@ const initialFormState: EditProfileForm = {
     country_iso: '',
     password: '',
     confirmPassword: '',
+    currentPassword: '',
     language_id: getCurrentLanguageId() ?? 1,  // ✅ Default from current app language
     parentConsent: false,
 }
@@ -121,6 +126,7 @@ export const useEditProfile = (initialProfile: Profile | null) => {
             country_iso: initialProfile.iso_code_2 ?? '',
             password: '',
             confirmPassword: '',
+            currentPassword: '',
             // ✅ Use profile language_id if available, fall back to current app language
             language_id: initialProfile.language_id ?? getCurrentLanguageId() ?? 1,
             // ✅ Seeded from the profile, because get_profile_api DOES return
@@ -138,7 +144,7 @@ export const useEditProfile = (initialProfile: Profile | null) => {
 
     // ✅ Put a restored draft back over the loaded profile (never passwords).
     const applyDraft = useCallback((values: Partial<EditProfileForm>) => {
-        setForm(prev => ({ ...prev, ...values, password: prev.password, confirmPassword: prev.confirmPassword }))
+        setForm(prev => ({ ...prev, ...values, password: prev.password, confirmPassword: prev.confirmPassword, currentPassword: prev.currentPassword }))
     }, [])
 
     const setField = useCallback(
@@ -227,6 +233,9 @@ export const useEditProfile = (initialProfile: Profile | null) => {
         if (candidate.password && candidate.password !== candidate.confirmPassword)
             newErrors.confirmPassword = t('profile:validation.passwords_do_not_match')
 
+        if (candidate.password && !candidate.currentPassword)
+            newErrors.currentPassword = t('profile:validation.current_password_required')
+
         setErrors(newErrors)
         return Object.keys(newErrors).length === 0
     }
@@ -273,7 +282,7 @@ export const useEditProfile = (initialProfile: Profile | null) => {
             country_id: effective.country_id ? Number(effective.country_id) : undefined,
             // ✅ Use language selected in form instead of getCurrentLanguageId()
             language_id: effective.language_id,
-            ...(effective.password && { password: effective.password }),
+            ...(effective.password && { password: effective.password, current_password: effective.currentPassword }),
             ...(removePicture && { remove_profile_picture: '1' as '1' }),
             ...(opts?.cancelEmailChange && { cancel_email_change: '1' as '1' }),
             // ✅ Only sent when the date being saved actually asks for it. Ticking
@@ -300,10 +309,13 @@ export const useEditProfile = (initialProfile: Profile | null) => {
             setEmailChangeToken(emailChangeToken)
             setPendingEmail(pendingEmail)
 
+            // The token is kept: the server revokes every OTHER phone's token on
+            // a new password (AuthToken::revokeOthers), this one stays logged in.
             setForm(prev => ({
                 ...prev,
                 password: '',
                 confirmPassword: '',
+                currentPassword: '',
             }))
 
             if (!opts?.onlyEmail) {

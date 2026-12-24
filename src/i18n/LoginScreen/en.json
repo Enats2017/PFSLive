@@ -30,6 +30,8 @@
     "deviceNotAllowed": "This account is linked to another device. Please contact support to transfer your account.",
     "tokenFailedTitle": "Login error",
     "tokenFailed": "Unable to complete login. Please try again.",
+    "tooManyAttemptsTitle": "Too many attempts",
+    "tooManyAttempts": "Too many wrong passwords. Please wait 15 minutes and try again.",
     "noConnectionTitle": "No internet connection",
     "noConnection": "Please check your internet connection and try again.",
     "genericErrorTitle": "Error",

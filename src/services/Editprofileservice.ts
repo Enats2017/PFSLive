@@ -16,6 +16,9 @@ export interface EditProfilePayload {
     gender?: string;
     language_id?: number;
     password?: string;
+    // ✅ Required with `password` (cyber audit item 13): a stolen or left-open
+    // session must not be able to set a new password. Older servers ignore it.
+    current_password?: string;
     remove_profile_picture?: '1' | '';
     // ✅ Discards a staged-but-unconfirmed email. Nothing else clears it —
     // verify_otp_api.php only releases those columns on a successful code entry.
@@ -55,6 +58,10 @@ export type FieldError =
     | 'gender_invalid'
     | 'password_too_short'
     | 'password_too_long'
+    // A new password with a wrong / missing current one (item 13), and 5 wrong
+    // current passwords in 15 min. Both arrive in `fields` (HTTP 400).
+    | 'current_password_incorrect'
+    | 'too_many_attempts'
     | 'profile_picture_too_large'
     | 'profile_picture_invalid_type'
     | 'profile_picture_invalid'
