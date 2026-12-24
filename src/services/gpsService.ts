@@ -742,10 +742,14 @@ export const clearUploadedTrackingLog = async (): Promise<void> => {
     // Checked last, with no await before the reset. A segment being sealed is
     // left for the next call (app open), it would be written after the reset.
     if (trackingLifecycle.isStarting() || _sealingSeg !== null) return;
-    await _resetLogBuffer();
-    await AsyncStorage.removeItem(TRACKING_LOG_KEY);
-    await AsyncStorage.removeItem(LAST_POSITION_KEY);
+    await _deleteTrackingLog();
   } catch { /* the next app open tries again */ }
+};
+
+const _deleteTrackingLog = async (): Promise<void> => {
+  await _resetLogBuffer();
+  await AsyncStorage.removeItem(TRACKING_LOG_KEY);
+  await AsyncStorage.removeItem(LAST_POSITION_KEY);
 };
 
 // ✅ Upload the tracking log from the BACKGROUND auto-stop path so it doesn't
@@ -2457,6 +2461,20 @@ const _doFullStop = async (): Promise<void> => {
 // (losing the JS handle), and the user now taps Stop. Idempotent.
 export const stopWatching = (): Promise<void> => _doFullStop();
 
+// ✅ A session nobody stopped, found more than 24 h after its gun: closed, and its
+// log deleted (cyber audit 08.03). That log was never uploaded, the next Start
+// dropped it. Not sent now either: the server takes a new log row for a Stop, so
+// a late one could end the next race day. A log still waiting for its own upload
+// (PENDING_FINISH_KEY) stays.
+export const stopStaleSession = async (): Promise<void> => {
+  await _doFullStop();
+  try {
+    if (trackingLifecycle.isStarting() || (await AsyncStorage.getItem(PENDING_FINISH_KEY)) !== null) return;
+    if ((await AsyncStorage.getItem(TRACKING_PARAMS_KEY)) !== null || trackingLifecycle.isStarting()) return;
+    await _deleteTrackingLog();
+  } catch { /* the next Start drops it */ }
+};
+
 // ✅ PUBLIC: background finish-and-stop. Called from locationService.processQueue
 // when a finish is detected WHILE DRAINING the offline backlog — i.e. the runner
 // crossed the line with no signal and the queue flushed in a background wake.
@@ -2596,7 +2614,7 @@ const _stopIfStale = async (where: string): Promise<boolean> => {
     const startedAt = parseInt((await AsyncStorage.getItem(SESSION_START_KEY)) || '0', 10) || 0;
     if (!isStaleSession(JSON.parse(raw), Date.now(), startedAt)) return false;
     await addLog('🧹', `${where} — session older than 24h, stopped`);
-    await _doFullStop();
+    await stopStaleSession();
     return true;
   } catch {
     return false;   // never let the guard itself break tracking
@@ -3747,7 +3765,7 @@ const _rehydrateTrackingOnBoot = async (): Promise<void> => {
       const bootStartedAt = parseInt((await AsyncStorage.getItem(SESSION_START_KEY)) || '0', 10) || 0;
       if (isStaleSession(JSON.parse(paramsJson), Date.now(), bootStartedAt)) {
         await addLog('🧹', 'Cold boot — session older than 24h found, stopped instead of resumed');
-        await _doFullStop();
+        await stopStaleSession();
         return;
       }
     } catch { /* unparsable params: fall through to the old behaviour */ }

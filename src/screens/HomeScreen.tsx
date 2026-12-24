@@ -30,7 +30,7 @@ import {
   gpsService, BACKGROUND_SENT_COUNT_KEY, RACE_FINISHED_KEY,
   ensureBackgroundTaskAlive, TRACKING_LOG_KEY, TrackingLogEntry,
   startBackgroundFetchKeepalive, stopBackgroundFetchKeepalive,
-  isTracking, getTrackingParams, stopWatching, attachUi, detachUi, rehydrateTracking,
+  isTracking, getTrackingParams, stopWatching, stopStaleSession, attachUi, detachUi, rehydrateTracking,
   LOG_UPLOADED_KEY, getFullTrackingLog,PENDING_FINISH_KEY, FINAL_SENT_COUNT_KEY,
   GPS_HEALTH_KEY, maybeUploadInterimLog, START_BACKGROUNDED_CODE, addLog, getSessionActivity,
   isLogUploadTaken, logClaimValue, clearUploadedTrackingLog,
@@ -2049,7 +2049,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         // never runs. Its unsent fixes are parked and uploaded by drainOrphans.
         if (isStaleSession(params, Date.now())) {
           if (API_CONFIG.DEBUG) console.log('🧹 Stored session older than 24h — stopping instead of restoring');
-          await stopWatching();
+          await stopStaleSession();
           void locationService.drainOrphans();
           return;
         }

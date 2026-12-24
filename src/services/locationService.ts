@@ -811,7 +811,7 @@ export const locationService = {
     try {
       const url     = getApiEndpoint(API_CONFIG.ENDPOINTS.SAVE_TRACKING_LOG);
       const headers = await API_CONFIG.getHeaders();
-      await withTimeout(
+      const answer: any = await withTimeout(
         apiClient.post(url, {
           participantId,
           eventId,
@@ -826,6 +826,12 @@ export const locationService = {
         12000,
         'saveTrackingLog'
       );
+      // The phone deletes its copy on TRUE: only the server's own success counts
+      // (a PHP error page can arrive as HTTP 200).
+      if (answer?.success !== true) {
+        if (API_CONFIG.DEBUG) console.log('⚠️ Tracking log not confirmed by the server');
+        return false;
+      }
       if (API_CONFIG.DEBUG) console.log('✅ Tracking log saved to server');
       return true;
     } catch (err: any) {
