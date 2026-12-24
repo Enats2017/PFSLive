@@ -58,8 +58,8 @@ export async function privateFollowsWithoutGrant(o: {
       cached = entry;
     }
     const list = await cached.list;
-    const unlocked = await Promise.all(list.map((r) => trackingGrantStore.has(r.id)));
-    return list.filter((r, i) => !unlocked[i] && r.id !== o.selfId);
+    const skip = await Promise.all(list.map(async (r) => (await trackingGrantStore.has(r.id)) || trackingGrantStore.hasNoPassword(r.id)));
+    return list.filter((r, i) => !skip[i] && r.id !== o.selfId);
   } catch {
     return [];
   }

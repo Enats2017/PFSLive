@@ -231,6 +231,11 @@ class LiveTrackingService {
                 data.data.participants = [];
             }
 
+            // Absent = the server switch is off; stays absent.
+            if (Array.isArray(data.data?.tracking_locked)) {
+                data.data.tracking_locked = await trackingGrantStore.stillLocked(data.data.tracking_locked, trackingGrants);
+            }
+
             // ✅ The map resolves followed runners to their account: keep the
             // bib → athlete links (followStorage rememberBibOwners), so unfollowing
             // the athlete elsewhere drops this event's bib follow too (audit

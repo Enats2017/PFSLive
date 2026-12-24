@@ -69,7 +69,7 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 ## Checks after release
 | Check | Exact answer |
 |---|---|
-| `npm run test:security-app` | `SECURITY APP TOTAL: 22 passed, 0 failed` |
+| `npm run test:security-app` | `SECURITY APP TOTAL: 24 passed, 0 failed` |
 | `npm run test:security-secrets` | `SECRETS TOTAL: 0 failed` |
 | `npm run test:security-native` | `NATIVE CONFIG TOTAL: 8 tests, 0 failed` |
 | `npm run test:security-bundle` | `BUNDLE TOTAL: 0 failed` |

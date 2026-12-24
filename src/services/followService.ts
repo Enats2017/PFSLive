@@ -59,6 +59,7 @@ class FollowService {
 
       // Never log the answer: it carries the grant.
       if (!json?.success) {
+        if (json?.error === 'password_not_configured') await trackingGrantStore.markNoPassword(customerAppId);
         throw new Error(
           (json?.error as VerifyPasswordError) || "unknown_error",
         );

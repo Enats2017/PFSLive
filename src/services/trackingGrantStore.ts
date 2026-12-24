@@ -15,6 +15,10 @@ import { GrantMap, grantsRequestField, parseIssuedGrant, pruneGrants, withGrant 
 const STORAGE_KEY = '@PFSLive:trackingGrants';
 
 let cache: GrantMap | null = null;
+
+// Private runners the server says have no password (memory only): asking is useless.
+const NO_PASSWORD_MS = 60 * 60 * 1000;   // they may set one later
+const noPassword = new Map<number, number>();
 let loading: Promise<GrantMap> | null = null;
 
 async function load(): Promise<GrantMap> {
@@ -46,6 +50,7 @@ export const trackingGrantStore = {
     try {
       const grant = parseIssuedGrant(data);
       if (!grant) return;
+      noPassword.delete(customerAppId);
       const next = withGrant(await load(), customerAppId, grant);
       cache = next;
       await persist(next);
@@ -55,6 +60,29 @@ export const trackingGrantStore = {
   /** A grant is stored for this runner, expired or not (the server judges that one). */
   async has(customerAppId: number): Promise<boolean> {
     try { return String(customerAppId) in pruneGrants(await load()); } catch { return false; }
+  },
+
+  /**
+   * `tracking_locked` of an answer, without runners whose grant changed or went
+   * since that request (password typed, or unfollowed, meanwhile). `sent` = its
+   * `tracking_grants`.
+   */
+  async stillLocked(listed: unknown[], sent: Record<string, string> | null): Promise<number[]> {
+    if (!sent) return [];
+    try {
+      const map = await load();
+      return listed.map(Number).filter((id) => id > 0 && !!sent[id] && map[String(id)]?.grant === sent[id]);
+    } catch { return []; }
+  },
+
+  /** password_not_configured: the grant goes, or the map would ask for a password that does not exist. */
+  async markNoPassword(customerAppId: number): Promise<void> {
+    noPassword.set(customerAppId, Date.now());
+    await trackingGrantStore.drop(customerAppId);
+  },
+
+  async hasNoPassword(customerAppId: number): Promise<boolean> {
+    return Date.now() - (noPassword.get(customerAppId) ?? 0) < NO_PASSWORD_MS;
   },
 
   /** Unfollowed: this runner's grant goes. */
