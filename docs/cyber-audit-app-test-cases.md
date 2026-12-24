@@ -20,6 +20,8 @@ Done so far (2026-12-24, commit 6755586):
 | 3 | After 15 minutes, log in with the right password | Home of account A | not tested |
 | 4 | Profile, Edit profile: new password, wrong current password | Error under the current password; still logged in | not tested |
 | 5 | Same with the right current password | Saved; still logged in | not tested |
+| 5a | Same screen: type another e-mail address, leave the current password empty, Save | The current password field stands under the e-mail and shows an error; no popup, no code sent | not tested |
+| 5b | Fill in the right current password, Save, confirm | Code screen; the address changes only after the code | not tested |
 | 6 | Revoke the login of A on the test shop, then open Profile, Edit profile | One Login screen, message "Session expired" | not tested |
 | 7 | Contact form as A: type a message, revoke the login, Send, log in as A, open the form | The message is still there | not tested |
 | 8 | Same, but log in as B | Empty form | command line only: `npm run test:security-app`. A phone is tied to one account, so B cannot log in on A's phone |

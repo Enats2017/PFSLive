@@ -16,13 +16,13 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 ## What changed, per audit control
 | Control | Change | Files |
 |---|---|---|
-| 06.01, 06.02 no keys or personal data in the app or logs | Unused API token and LAN addresses out of the bundle; store builds print nothing; profile, tracking password, grants and purchase answer never logged | `src/constants/config.ts`, `buildEnv.ts`, `src/utils/silenceConsole.ts`, `index.ts`, `profileServices.ts`, `settingsService.ts`, `liveTrackingService.ts`, `appleverifyservice.ts` |
+| 06.02 no keys or personal data in the app or logs | Unused API token and LAN addresses out of the bundle; store builds print nothing; profile, tracking password, grants and purchase answer never logged | `src/constants/config.ts`, `buildEnv.ts`, `src/utils/silenceConsole.ts`, `index.ts`, `profileServices.ts`, `settingsService.ts`, `liveTrackingService.ts`, `appleverifyservice.ts` |
 | 08.02 encryption in transit | Only https in store builds; a missing or unknown `EXPO_PUBLIC_ENV` counts as a store build | `app.config.js`, `src/constants/buildEnv.ts` |
 | 06.04 outbound requests and links | Store, register, deletion and map links checked; shared files only from other apps; push `race_id` must be a number | `src/utils/safeUrl.ts`, `deepLink.ts`, `plugins/withGpxShareIntent.js`, `versionService.ts`, `HomeScreen.tsx` |
-| 10.03 sessions | A 401 logs out once, says why, cancels the start reminders; a password change asks the current one; drafts only for their own account | `sessionExpiry.ts`, `unauthorizedGuard.ts`, `AppNavigator.tsx`, `EditProfileScreen.tsx`, `feedbackDraft.ts`, `personalEventGuards.ts` |
-| 05.03 location | GPS is stopped when the engine runs without a session (phone killed Livio right at the finish); tracking-password grants | `gpsService.ts`, `trackingGrantStore.ts`, `followService.ts` |
-| 05.01, 05.02 purchases | A purchase the shop refuses is final and shown as such, not retried for ever | `iapPurchaseFlow.ts`, `useMembershipplans.ts`, `MembershipPlansScreen.tsx` |
-| Permissions | Microphone and "draw over other apps" removed; purpose texts in English, Dutch, French | `app.config.js`, `locales/` |
+| 10.03 sessions | A 401 logs out once, says why, cancels the start reminders; a password change and an e-mail change ask the current one; drafts only for their own account | `sessionExpiry.ts`, `unauthorizedGuard.ts`, `AppNavigator.tsx`, `EditProfileScreen.tsx`, `Useeditprofile.ts`, `feedbackDraft.ts`, `personalEventGuards.ts` |
+| 05.04 location | GPS is stopped when the engine runs without a session (phone killed Livio right at the finish); tracking-password grants | `gpsService.ts`, `trackingGrantStore.ts`, `followService.ts` |
+| 05.01, 05.03 purchases | A purchase the shop refuses is final and shown as such, not retried for ever | `iapPurchaseFlow.ts`, `useMembershipplans.ts`, `MembershipPlansScreen.tsx` |
+| 08.03 permissions | Microphone and "draw over other apps" removed; purpose texts in English, Dutch, French | `app.config.js`, `locales/` |
 | 11.02 dependencies | `npm audit fix` without major versions: 52 to 25 advisories, 0 critical | `package-lock.json` |
 
 ## Build steps (run by you)
@@ -52,6 +52,17 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 | `adb logcat -s ReactNativeJS` while using the store app | no lines from Livio |
 | Android, App info, Permissions | no Microphone |
 
+## Still needed in the shop (not in this branch)
+The app now asks and sends `current_password` when the e-mail address changes, but **only the shop can enforce it**.
+Until then someone with an unlocked phone and an older app, or a stolen login, can change the e-mail, confirm it in
+their own mailbox and use "Forgot password". In `api/edit_profile_api.php`:
+1. New address: check `current_password` like for a new password (same `app_current` limit), and answer
+   `current_password_incorrect` or `too_many_attempts` in `fields`. Stage nothing then.
+2. Exception: the address that is already waiting for confirmation. "Verify now" sends only `email`, no password.
+3. App versions up to 1.0.11 do not send the password with an e-mail change. Put the check behind a switch and turn it
+   on when those versions are gone (raise `minimum_required_version`); the request carries no app version.
+4. At once, without a switch: mail the OLD address when the e-mail changes. Today only the new one gets a mail.
+
 ## Runs elsewhere before release
 Shop API: its own suites, because of `logout_api`, `edit_profile_api`, `verify_tracking_password_api`,
 `get_live_tracking_data_api`, `apple_verify_purchase_api`. livio_web: nothing in this branch changes what it receives.
@@ -64,9 +75,6 @@ Decided by you:
 - Both server switches stay off.
 
 Open, for you to decide:
-- **Changing the e-mail asks no current password.** Someone with an unlocked phone can change the e-mail, confirm it
-  in their own mailbox and then use "Forgot password". The shop must check this; old app versions do not send the
-  password with an e-mail change, so it needs a version check.
 - No certificate pinning.
 - Android backup stays on (existing choice): it holds queued positions and settings, not the login token.
 - 25 advisories left; their fixes need major versions (Expo SDK, Firebase, svg, worklets, i18next, fast-xml-parser, sharp).
