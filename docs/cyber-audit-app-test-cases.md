@@ -20,12 +20,14 @@ Done so far (2026-12-24):
   `EXPO_PUBLIC_API_URL` = `http://192.168.1.209/larssie_cyber2/api` (no slash at the end), phone and PC on the same
   Wi-Fi. The router gives the PC that address: if it changes, the build no longer reaches the shop. Development and
   preview builds allow http, a store build does not.
-- **Partner event 990957** (10 km; its date is 2026-12-24, ask the shop agent to move it when testing later): private
+- **Partner event 990957** (10 km; run the shop agent's `move_test_events_today.php` on every test day): private
   runner 990131 (bib 101), public runner 990132 (bib 102). Log in as 990131 on one phone (this is account A) and as
   990132 on the other (the fan). Custom event 100149 has private runner 990123 and public runner 990124.
 - **Step 24b needs the partner event** (the app does not ask in a custom event, known limit) and starts with
   `LIVIO_TRACKING_GRANT` off, so do it before step 24.
-- The two runners' e-mail addresses are not real. For the steps with an e-mail code, change A to an address you can read.
+- That shop sends no e-mail. For the steps with an e-mail code use a made-up address ending in `@example.invalid` and
+  read the code on the PC with the shop agent's `show_email_code.php 990131`. The warning mail to the old address can
+  not be seen there; the shop's own suites cover it.
 - Step 19 can not be done there: the app opens only https pages. **Never send the deletion form of the live site.**
 - A grant lives 2 minutes on that test shop (12 hours by default), so in steps 24 and 24b the sheet comes back about
   2 minutes after a right password. That is correct there.
