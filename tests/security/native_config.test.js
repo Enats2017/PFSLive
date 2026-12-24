@@ -1,7 +1,7 @@
 // Cyber audit, app side: what app.config.js + every plugin resolve to (permissions, cleartext, purpose texts).
 //   node tests/security/native_config.test.js
 // Runs Expo's own introspection on a temp copy of the config with DUMMY Google files and no .env, so no
-// real key file is ever opened. ~20 s (the five runs go side by side).
+// real key file is ever opened. ~20 s (the seven runs go side by side).
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -50,7 +50,7 @@ const introspect = (env, dir) => new Promise((resolve, reject) => {
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
-let prod; let preview; let unset; let signed; let signedDev;
+let prod; let preview; let unset; let signed; let signedDev; let signedPreview; let signedUnset;
 
 // 11.03: the certificate is public and comes from the user; the private key never enters the repo.
 test('certs/certificate.pem present: Android and iOS only accept updates signed with its key', () => {
@@ -59,6 +59,12 @@ test('certs/certificate.pem present: Android and iOS only accept updates signed 
   assert.deepStrictEqual(JSON.parse(signed.meta['expo.modules.updates.CODE_SIGNING_METADATA']), want);
   assert.strictEqual(signed.expoPlist.EXUpdatesCodeSigningCertificate, CERT);
   assert.deepStrictEqual(signed.expoPlist.EXUpdatesCodeSigningMetadata, want);
+});
+test('preview, and a missing EXPO_PUBLIC_ENV, are signed too (only development is not)', () => {
+  for (const [n, c] of Object.entries({ signedPreview, signedUnset })) {
+    assert.strictEqual(c.meta['expo.modules.updates.CODE_SIGNING_CERTIFICATE'], CERT, `${n} Android`);
+    assert.strictEqual(c.expoPlist.EXUpdatesCodeSigningCertificate, CERT, `${n} iOS`);
+  }
 });
 test('a development build stays unsigned: `npm start` must not need the private key', () => {
   assert.ok(!('expo.modules.updates.CODE_SIGNING_CERTIFICATE' in signedDev.meta));
@@ -133,7 +139,8 @@ test('iOS purpose texts exist in English, Dutch and French', () => {
     setup(dir); setup(signedDir);
     fs.mkdirSync(path.join(signedDir, 'certs'));
     fs.writeFileSync(path.join(signedDir, 'certs', 'certificate.pem'), CERT);
-    [prod, preview, unset, signed, signedDev] = await Promise.all([introspect('production', dir), introspect('preview', dir), introspect('', dir), introspect('production', signedDir), introspect('development', signedDir)]);
+    [prod, preview, unset, signed, signedDev, signedPreview, signedUnset] = await Promise.all([introspect('production', dir), introspect('preview', dir), introspect('', dir), introspect('production', signedDir), introspect('development', signedDir),
+      introspect('preview', signedDir), introspect('', signedDir)]);
     for (const t of tests) {
       try { await t.fn(); console.log(`  PASS  ${t.name}`); }
       catch (e) { failed++; console.log(`  FAIL  ${t.name}\n        ${String(e.message).split('\n').slice(0, 3).join('\n        ')}`); }

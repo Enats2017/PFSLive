@@ -22,12 +22,12 @@ const SHAPES = {
 const UPDATE_CERT = 'certs/certificate.pem';
 const isForbidden = (f) => FORBIDDEN.test(f) && !/(^|\/)\.env\.(example|sample)$/i.test(f) && f !== UPDATE_CERT;
 // null = one RSA certificate that is valid now and for at least another year
-const certProblem = (text) => {
+const certProblem = (text, now = Date.now()) => {
   if (!/^-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----$/.test(text.trim())) return 'something else than one certificate in it';
   let c; try { c = new X509Certificate(text); } catch { return 'not a readable certificate'; }
   if (c.publicKey.asymmetricKeyType !== 'rsa') return 'not an RSA key';
-  if (Date.parse(c.validFrom) > Date.now()) return 'not valid yet';
-  return Date.parse(c.validTo) < Date.now() + 365 * 86400e3 ? 'expires within a year: phones will refuse updates' : null;
+  if (Date.parse(c.validFrom) > now) return 'not valid yet';
+  return Date.parse(c.validTo) < now + 365 * 86400e3 ? 'expires within a year: phones will refuse updates' : null;
 };
 const isIgnored = (f) => spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: ROOT }).status === 0;
 const shapesIn = (text) => Object.keys(SHAPES).filter((k) => SHAPES[k].test(text));
@@ -55,6 +55,19 @@ test('update signing: git takes the public certificate and ignores the private k
 test('update signing: a broken or mixed certificate file is refused', () => {
   assert.strictEqual(certProblem('-----BEGIN CERTIFICATE-----\nTUlJ\n-----END CERTIFICATE-----\n'), 'not a readable certificate');
   assert.ok(certProblem('-----BEGIN PRIVATE' + ' KEY-----\nTUlJ\n-----END PRIVATE KEY-----\n'));
+});
+test('update signing: a good certificate passes; expiring, future, non-RSA or two in one file do not', () => {
+  // throwaway public certificates, valid 100 years; their keys were deleted straight away
+  const pem = (b) => `-----BEGIN CERTIFICATE-----\n${b.match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`;
+  const rsa = pem('MIIDHTCCAgWgAwIBAgIUU6ST519klsOCjmmJ40u+eGZtA5kwDQYJKoZIhvcNAQELBQAwHTEbMBkGA1UEAwwSTGl2aW8gdGVzdCBmaXh0dXJlMCAXDTI2MTIyNDE3Mzc0OVoYDzIxMjYxMTMwMTczNzQ5WjAdMRswGQYDVQQDDBJMaXZpbyB0ZXN0IGZpeHR1cmUwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCyKulGZdkjo9ppbZOJyCE6VpIO1TfAYY3Eyv/fBK19sCVZrJI4wlEx9HEgGZekxfGGzv8mfE3mb3jKQJLQm9tdOdm///DksIM9TQvoR7XxLqc19DUP3YnvJJPdsrlMUJH1l8O5hEB1iRkN4mihBtDIaCx4TV1YRUtAeoqJ+QHDrHczzY32JFbvIdd/E936kura5QzOJK9X4yPtBnsPs5fdH3CUS3nLvcyKAsLNaL0KlAIyaQ1gO2w2/oXNz8VYpE8UUKR03zL1fJlHNLR/ZWTUAWiC/JpMnkxGvflc+BkEDBiEqMRpiosO/6KtiIU/wztirYLJ+38eLCZIZI2qBZ+VAgMBAAGjUzBRMB0GA1UdDgQWBBS59jPYTW1FQjsTZlkUc6dy3vykvDAfBgNVHSMEGDAWgBS59jPYTW1FQjsTZlkUc6dy3vykvDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQAOrlAfr9+NVFGAsOjTGshrTP7EmUykMwZC2jUWfFN2ZOe7nV2Xvwge/d8pCL3FzaoJrT317QrDL5OdR+ij2BTCzNhde8KOvuTn/NH/m8ROo9JPokfBg5nQgpWEbtYUOvCXkSj9GoBXAEKoftmiGrb7+Flou3I8LPC/bz+is4iNzfDdelMbz9/FLgkCPDSR/lFWjro2jO04cY8Ws+NC882tBTZWWUqUce5mjQiVcPD/4VQu4OZX8rZiANvKp5ly8KB11fmcJbWMpu5C37/JAJxZkAIifW3mc7O3pn9NJmzjSYr4EwTLU6z8sRBcD0fVUuQkK+rX0peWElG8NxTqLxoZ');
+  const ec = pem('MIIBkTCCATegAwIBAgIUWw7bupqsge3Ul2BFUyyQeXNeT1EwCgYIKoZIzj0EAwIwHTEbMBkGA1UEAwwSTGl2aW8gdGVzdCBmaXh0dXJlMCAXDTI2MTIyNDE3Mzc0OVoYDzIxMjYxMTMwMTczNzQ5WjAdMRswGQYDVQQDDBJMaXZpbyB0ZXN0IGZpeHR1cmUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASBRXFljAeAyq88n1cvQDm+SAbxtXBxyY6umGoL9W/LEGoo1s8j5pnIHJRG7Sl0BrP81YZ3Bgq0A50xwmPDHsL7o1MwUTAdBgNVHQ4EFgQUine+3HScc/3/WZ93yd/4xNS7hucwHwYDVR0jBBgwFoAUine+3HScc/3/WZ93yd/4xNS7hucwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiBqJkmOreAIUt4twqlcBAXV0cjST+59MXSw30fFql611AIhAMlcgSm45SMXXzdrK7ZNlBnHdGzGsfndXaqpRnGGwPG6');
+  const { validFrom, validTo } = new X509Certificate(rsa);
+  assert.strictEqual(certProblem(rsa), null);
+  assert.strictEqual(certProblem(rsa.replace(/\n/g, '\r\n')), null, 'Windows line ends');
+  assert.match(certProblem(rsa, Date.parse(validTo) - 30 * 86400e3), /expires within a year/);
+  assert.strictEqual(certProblem(rsa, Date.parse(validFrom) - 86400e3), 'not valid yet');
+  assert.strictEqual(certProblem(ec), 'not an RSA key');
+  assert.ok(certProblem(rsa + rsa), 'two certificates');
 });
 test('no secret file is tracked by git', () => assert.deepStrictEqual(tracked.filter(isForbidden), []));
 test('no key or token in a tracked text file', () => {
