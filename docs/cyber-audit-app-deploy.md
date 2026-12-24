@@ -50,7 +50,8 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 1. Open the pull request, let its checks run, then make them required (see "Required checks on GitHub"; without this a
    red run blocks nothing, controls 11.01 and 11.02). Merge after the device test of step 4.
 2. In the Expo dashboard, environment `production`: `EXPO_PUBLIC_ENV` = `production` and an https `EXPO_PUBLIC_API_URL`.
-   `EXPO_PUBLIC_API_TOKEN` and `EXPO_PUBLIC_IMAGE_URL` are no longer read and can go. An http or missing API URL gives
+   This version no longer reads `EXPO_PUBLIC_API_TOKEN` and `EXPO_PUBLIC_IMAGE_URL`; the code of 1.0.11 and older still
+   does, so remove them only when those versions need no more updates over the air. An http or missing API URL gives
    a store build that cannot reach the server.
 3. `npm ci`, then `npm run test:all`.
 4. Device test on a preview build: `eas build --profile preview --platform all`.
