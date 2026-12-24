@@ -195,12 +195,12 @@ test('grants: dropped for one runner, or all at once; also while the first read 
   assert.strictEqual(await h.requestField(), null, 'a read in flight brought them back');
 });
 test('private follows without a grant: only with the switch on, partner event, runner sending; one call per 5 min', async () => {
-  const calls = []; let rows = []; let grants = {}; let fail = false; let now = 1e12;
+  const none = new Set(); const calls = []; let rows = []; let grants = {}; let fail = false; let now = 1e12;
   const RealNow = Date.now; Date.now = () => now;
   try {
     const { privateFollowsWithoutGrant } = load('src/services/privateFollows.ts', {
       './favourites': { favouritesApi: { getFavourites: async (p) => { calls.push(p); if (fail) throw new Error('offline'); return { favourites: rows, pagination: { page: 1, total_pages: 1 } }; } } },
-      './trackingGrantStore': { trackingGrantStore: { has: async (id) => !!grants[id] } },
+      './trackingGrantStore': { trackingGrantStore: { has: async (id) => !!grants[id], hasNoPassword: async (id) => none.has(id) } },
     });
     const ask = (o = {}) => privateFollowsWithoutGrant({ locked: [], productAppId: 31, isCustomEvent: false, followedIds: [42, 7], followsKey: 'a', selfId: 5, ...o });
     const row = (id, x = {}) => ({ customer_app_id: id, password_protected: 1, live_tracking_activated: 1, participant_status: 'in_progress', name: 'R' + id, ...x });
@@ -213,6 +213,7 @@ test('private follows without a grant: only with the switch on, partner event, r
     const first = await ask();
     assert.deepStrictEqual([ids(first)[0], first.length, first[0].name], [42, 1, 'R42']);
     await ask(); await ask(); assert.strictEqual(calls.length, 1, 'not on every refresh of the map');
+    none.add(42); assert.strictEqual((await ask()).length, 0, 'no password exists: do not ask'); none.clear();
     grants = { 42: 1 }; assert.strictEqual((await ask()).length, 0, 'unlocked: gone without a new call');
     grants = {}; now += 5 * 60000 + 1; await ask(); assert.strictEqual(calls.length, 2, 'a runner may start later');
     await ask({ followsKey: 'b' }); assert.strictEqual(calls.length, 3, 'follows changed');
@@ -273,6 +274,44 @@ test('live map: a locked runner is asked once; not again by an older answer, aft
   assert.strictEqual(hook().id, null, 'a right password without a grant must not ask for ever');
   const s = code('src/screens/LiveTrackingScreen.tsx');
   assert.ok(/if \(focusedRef\.current && lastAppliedSeq\.current === seq\) lockedRunner\.offer\(/.test(s), 'asks under another screen / for an old answer');
+});
+test('live map: an answer to an older grant, or for a runner unfollowed since, asks nothing', async () => {
+  const { AS } = grantStorage();
+  const { trackingGrantStore: g } = load('src/services/trackingGrantStore.ts', { '@react-native-async-storage/async-storage': { __esModule: true, default: AS } });
+  const give = (id, grant) => g.saveFromVerify(id, { grant, grant_expires: Math.floor(Date.now() / 1000) + 60 });
+  await give(42, 'old.a'); await give(7, 'x.y');
+  const sent = await g.requestField();
+  assert.deepStrictEqual([...await g.stillLocked([42, '7', 9, null], sent)], [42, 7], 'only grants this request sent');
+  await give(42, 'new.b');
+  assert.deepStrictEqual([...await g.stillLocked([42, 7], sent)], [7], 'password given meanwhile');
+  await g.drop(7);
+  assert.deepStrictEqual([...await g.stillLocked([42, 7], sent)], [], 'unfollowed meanwhile');
+  assert.deepStrictEqual([...await g.stillLocked([42], null)], [], 'nothing sent');
+  const s = code('src/services/liveTrackingService.ts');
+  assert.ok(/if \(Array\.isArray\(data\.data\?\.tracking_locked\)\) \{\s*data\.data\.tracking_locked = await trackingGrantStore\.stillLocked\(data\.data\.tracking_locked, trackingGrants\);/.test(s), 'absent (switch off) must stay absent');
+});
+test('password_not_configured: the grant goes and the runner is not asked for, until a password works', async () => {
+  const { AS } = grantStorage(); const RealNow = Date.now; let now = RealNow(); Date.now = () => now;
+  try {
+    const { trackingGrantStore: g } = load('src/services/trackingGrantStore.ts', { '@react-native-async-storage/async-storage': { __esModule: true, default: AS } });
+    let body = { success: false, error: 'password_not_configured' };
+    const { followService } = load('src/services/followService.ts', {
+      '../constants/config': { API_CONFIG: { ENDPOINTS: {}, TIMEOUT: 1 }, getApiEndpoint: () => 'x' },
+      './tokenService': { tokenService: { getToken: async () => 't' } }, './trackingGrantStore': { trackingGrantStore: g },
+      './sessionExpiry': { notifyUnauthorized() {} },
+      '../utils/fetchWithTimeout': { fetchWithTimeout: async () => ({ status: 200, json: async () => body }) },
+    }, { __DEV__: false });
+    const grant = { verified: 1, grant: 'a.b', grant_expires: Math.floor(now / 1000) + 60 };
+    await g.saveFromVerify(42, grant); await g.saveFromVerify(7, grant);
+    await assert.rejects(followService.verifyTrackingPassword(42, 'x'), /password_not_configured/);
+    assert.deepStrictEqual([await g.has(42), await g.has(7), await g.hasNoPassword(42), await g.hasNoPassword(7)], [false, true, true, false]);
+    now += 3600001; assert.strictEqual(await g.hasNoPassword(42), false, 'they may set one later');
+    await assert.rejects(followService.verifyTrackingPassword(42, 'x')); body = { success: true, data: grant };
+    await followService.verifyTrackingPassword(42, 'x');
+    assert.deepStrictEqual([await g.has(42), await g.hasNoPassword(42)], [true, false]);
+    body = { success: false, error: 'wrong_password' };
+    await assert.rejects(followService.verifyTrackingPassword(42, 'x')); assert.strictEqual(await g.has(42), true, 'a typo keeps the grant');
+  } finally { Date.now = RealNow; }
 });
 test('grants: gone after a logout and after another account logs in; kept when the same account logs in again', async () => {
   const { store, AS } = grantStorage();
