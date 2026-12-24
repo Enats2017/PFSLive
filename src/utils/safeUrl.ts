@@ -16,6 +16,17 @@ function parts(url: unknown): { scheme: string; host: string } | null {
 /** An external website (an organiser's own registration page may still be http). */
 export const isWebUrl = (url: unknown): url is string => parts(url) !== null;
 
+/**
+ * The website link to open, or null. The API HTML-escapes event_register_url
+ * ("?a=1&amp;b=2"): opened like that, the organiser's page misses parameters.
+ * Decoded first, checked after.
+ */
+export const webUrlToOpen = (url: unknown): string | null => {
+  if (typeof url !== 'string') return null;
+  const plain = url.trim().replace(/&amp;/gi, '&');
+  return isWebUrl(plain) ? plain : null;
+};
+
 /** Our own pages: https only. */
 export const isHttpsUrl = (url: unknown): url is string => parts(url)?.scheme === 'https';
 

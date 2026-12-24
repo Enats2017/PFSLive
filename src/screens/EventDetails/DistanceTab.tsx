@@ -43,7 +43,7 @@ import { canShowConnectButton } from './distanceConnect';
 import { analyticsService } from '../../services/analyticsService';
 import { ANALYTICS_SCREENS, ANALYTICS_BUTTONS, ANALYTICS_PARAMS } from '../../constants/analyticsScreens';
 import { clearPendingRegistration } from '../../hooks/usePendingRegistration';
-import { isWebUrl } from '../../utils/safeUrl';
+import { webUrlToOpen } from '../../utils/safeUrl';
 
 
 interface DistanceTabProps {
@@ -446,8 +446,9 @@ const DistanceTab = ({
   );
 
 const handleExternalRegister = useCallback((url: string) => {
-  if (!isWebUrl(url)) return;   // typed in the admin: a website, never another scheme
-  Linking.openURL(url).catch((err) => {
+  const target = webUrlToOpen(url);
+  if (!target) return;   // typed in the admin: a website, never another scheme
+  Linking.openURL(target).catch((err) => {
     if (API_CONFIG.DEBUG) {
       console.error('❌ Failed to open register URL:', err);
     }
