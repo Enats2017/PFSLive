@@ -3684,6 +3684,37 @@ const L = () => load('services/locationService').locationService;
       assert.ok(/session older than 24h, stopped`\);\s*await stopStaleSession\(\);/.test(src), 'wake / heartbeat');
       assert.ok(/stopped instead of resumed'\);\s*await stopStaleSession\(\);/.test(src), 'cold boot');
     });
+    test('[#LOG-CLEAR] a log no session owns any more (left by an older version, or killed while closing) goes after 24 h; a recent one or one with a pending upload stays', async () => {
+      const seed = (h) => { M.store.set('@PFSLive:trackingLog', JSON.stringify([{ ts: M.clock - (h + 1) * 3600000, icon: 'x', msg: 'lat:50.1' }, { ts: M.clock - h * 3600000, icon: 'x', msg: 'lat:50.2' }])); };
+      M.sdk.enabled = false;   // an engine left on writes a fresh line, which rightly keeps the log
+      const g = load('services/gpsService'); await settle();
+      seed(1); await g.clearUploadedTrackingLog();
+      assert.ok(M.store.has('@PFSLive:trackingLog'), 'recent: a Stop may still be saving its pending record');
+      seed(25); M.store.set('@PFSLive:pendingFinish', '{}'); await g.clearUploadedTrackingLog();
+      assert.ok(M.store.has('@PFSLive:trackingLog'), 'waiting for its upload');
+      M.store.delete('@PFSLive:pendingFinish'); M.store.set('@PFSLive:trackingParams', '{}'); await g.clearUploadedTrackingLog();
+      assert.ok(M.store.has('@PFSLive:trackingLog'), 'live session');
+      M.store.delete('@PFSLive:trackingParams'); await g.clearUploadedTrackingLog();
+      assert.deepStrictEqual(logKeys(), [], 'left on the phone');
+    });
+    test('[#STALE-HOME] a session closed in the background after 24 h is told to Home once; Home goes back to Start without a Stop upload', async () => {
+      const g = load('services/gpsService');
+      await startSession('2', '12');
+      assert.strictEqual(g.takeStaleClose(), false);
+      await g.stopStaleSession();
+      assert.strictEqual(g.takeStaleClose(), true); assert.strictEqual(g.takeStaleClose(), false, 'once');
+      await g.stopStaleSession(); await startSession('2', '13');
+      assert.strictEqual(g.takeStaleClose(), false, 'a new Start clears it');
+      await startSession('2', '12'); await g.stopWatching();
+      assert.strictEqual(g.takeStaleClose(), false, 'a normal Stop is not one');
+      const s = H();
+      const tick = s.slice(s.indexOf('// Countdown timer + background sent count sync'), s.indexOf('// ✅ Cleanup on unmount.'));
+      const at = tick.indexOf('if (takeStaleClose() && !(await isTracking())) {');
+      assert.ok(at > 0 && at < tick.indexOf('calculateTimeUntilRace();'), 'tick');
+      const body = tick.slice(at, tick.indexOf('return;', at));
+      for (const x of ['setIsGPSActive(false)', 'isGPSActiveRef.current = false', 'gpsWatchRef.current = null', 'clearInterval(queueProcessorRef.current)', 'clearInterval(raceStartCheckRef.current)', 'fetchHomeData()']) assert.ok(body.includes(x), x);
+      assert.ok(!/stopGPSTracking|saveTrackingLog/.test(body), 'no Stop');
+    });
     test('[#LOG-CLEAR] HomeScreen Stop: only the owner of the claim settles it', () => {
       const s = H();
       const fn = s.slice(s.indexOf('const runStopGPSTracking = useCallback('), s.indexOf('const drainPendingFinish = async () => {'));

@@ -194,6 +194,33 @@ test('grants: dropped for one runner, or all at once; also while the first read 
   await Promise.all([h.requestField(), h.clear()]);
   assert.strictEqual(await h.requestField(), null, 'a read in flight brought them back');
 });
+test('private follows without a grant: only with the switch on, partner event, runner sending; one call per 5 min', async () => {
+  const calls = []; let rows = []; let grants = {}; let fail = false; let now = 1e12;
+  const RealNow = Date.now; Date.now = () => now;
+  try {
+    const { privateFollowsWithoutGrant } = load('src/services/privateFollows.ts', {
+      './favourites': { favouritesApi: { getFavourites: async (p) => { calls.push(p); if (fail) throw new Error('offline'); return { favourites: rows, pagination: { page: 1, total_pages: 1 } }; } } },
+      './trackingGrantStore': { trackingGrantStore: { has: async (id) => !!grants[id] } },
+    });
+    const ask = (o = {}) => privateFollowsWithoutGrant({ locked: [], productAppId: 31, isCustomEvent: false, followedIds: [42, 7], followsKey: 'a', selfId: 5, ...o });
+    const row = (id, x = {}) => ({ customer_app_id: id, password_protected: 1, live_tracking_activated: 1, participant_status: 'in_progress', name: 'R' + id, ...x });
+    rows = [row(42), row(7, { password_protected: 0 }), row(5), row(8, { live_tracking_activated: 0 }), row(9, { participant_status: 'finished' }), row(null)];
+    const ids = (l) => l.map((r) => r.id);
+    assert.deepStrictEqual([...ids(await ask({ locked: undefined }))], [], 'switch off');
+    assert.deepStrictEqual([...ids(await ask({ isCustomEvent: true }))], [], 'custom event: another id space');
+    assert.deepStrictEqual([...ids(await ask({ followedIds: [], hasBibs: false }))], []);
+    assert.strictEqual(calls.length, 0, 'no call at all in those cases');
+    const first = await ask();
+    assert.deepStrictEqual([ids(first)[0], first.length, first[0].name], [42, 1, 'R42']);
+    await ask(); await ask(); assert.strictEqual(calls.length, 1, 'not on every refresh of the map');
+    grants = { 42: 1 }; assert.strictEqual((await ask()).length, 0, 'unlocked: gone without a new call');
+    grants = {}; now += 5 * 60000 + 1; await ask(); assert.strictEqual(calls.length, 2, 'a runner may start later');
+    await ask({ followsKey: 'b' }); assert.strictEqual(calls.length, 3, 'follows changed');
+    grants = { 42: 1, 7: 1 }; now += 6 * 60000; await ask({ followsKey: 'b' }); assert.strictEqual(calls.length, 3, 'every follow has a grant');
+    grants = {}; fail = true; assert.strictEqual((await ask({ followsKey: 'c' })).length, 0, 'offline: never throws');
+    await ask({ followsKey: 'c' }); assert.strictEqual(calls.length, 4, 'nor hammers');
+  } finally { Date.now = RealNow; }
+});
 test('live map: a locked runner is asked once; not again by an older answer, after closing, or by a check that ends late', async () => {
   // A minimal React: state and refs kept in slots, the hook re-run by hand.
   const slots = []; let at = 0;
@@ -225,6 +252,19 @@ test('live map: a locked runner is asked once; not again by an older answer, aft
   hook().offer([42, 7], 10); assert.strictEqual(hook().id, 7, 'closed: not asked again, the next runner is');
   finish(); await running;
   assert.deepStrictEqual([hook().id, reloads], [7, 1], 'the late check touched the next sheet');
+  hook().offer([7], 11); assert.strictEqual(hook().id, 7, 'still locked: stays');
+  hook().offer([], 12); assert.strictEqual(hook().id, null, 'no longer listed (unfollowed): the question goes');
+  hook().offer([7], 13); assert.strictEqual(hook().id, 7, 'and was not marked as answered');
+  answer = () => new Promise((r) => { finish = () => r(true); });
+  const busy = hook().submit('right'); hook().offer(undefined, 14); assert.strictEqual(hook().id, 7, 'not while its check runs');
+  finish(); await busy; assert.strictEqual(hook().id, null);
+  hook().offer([7], 99); assert.strictEqual(hook().id, 7);
+  answer = async () => true; hook().close();
+  hook().offer([], 100, [9]); assert.strictEqual(hook().id, 9, 'private and never unlocked on this phone');
+  await hook().submit('right'); hook().offer([], 200, [9]);
+  assert.strictEqual(hook().id, null, 'a right password without a grant must not ask for ever');
+  const s = code('src/screens/LiveTrackingScreen.tsx');
+  assert.ok(/if \(focusedRef\.current && lastAppliedSeq\.current === seq\) lockedRunner\.offer\(/.test(s), 'asks under another screen / for an old answer');
 });
 test('grants: gone after a logout and after another account logs in; kept when the same account logs in again', async () => {
   const { store, AS } = grantStorage();

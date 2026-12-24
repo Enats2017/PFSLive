@@ -112,7 +112,7 @@ test('live map: asks the password again for a locked runner, once per visit, and
   assert.ok(/nextLockedRunner\(/.test(h));
   const s = read('screens/LiveTrackingScreen.tsx');
   const applied = s.indexOf('lastAppliedSeq.current = seq;');
-  const offer = s.indexOf('lockedRunner.offer(response.data.tracking_locked, seq)');
+  const offer = s.indexOf('lockedRunner.offer(response.data.tracking_locked, seq, missing.map(');
   assert.ok(applied > 0 && offer > applied, 'only an answer that is applied may ask');
   assert.ok(/<TrackingPasswordModal\s+visible=\{isFocused && lockedRunner\.id !== null\}/.test(s), 'sheet');
 });
