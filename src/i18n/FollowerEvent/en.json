@@ -33,6 +33,7 @@
     "wrongPassword": "Incorrect password. Please try again.",
     "passwordRequired": "Please enter the password.",
     "passwordNotConfigured": "This profile has no password set.",
+    "tooManyAttempts": "Too many wrong passwords. Please wait 15 minutes and try again.",
     "generic": "Something went wrong. Please try again."
   },
   "button": {

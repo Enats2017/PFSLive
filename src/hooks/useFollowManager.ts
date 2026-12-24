@@ -683,6 +683,9 @@ export function useFollowManager(
         const code = error?.message;
         if (code === "wrong_password") {
           setPasswordError(t("follower:error.wrongPassword"));
+        } else if (code === "too_many_attempts") {
+          // Locked for this runner for 15 min (cyber audit item 11).
+          setPasswordError(t("follower:error.tooManyAttempts"));
         } else if (code === "password_not_configured") {
           setPasswordModalVisible(false);
           toastError(t("follower:error.passwordNotConfigured"));

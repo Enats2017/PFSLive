@@ -33,6 +33,7 @@
     "wrongPassword": "Onjuist wachtwoord. Probeer het opnieuw.",
     "passwordRequired": "Voer het wachtwoord in.",
     "passwordNotConfigured": "Dit profiel heeft geen wachtwoord ingesteld.",
+    "tooManyAttempts": "Te veel onjuiste wachtwoorden. Wacht 15 minuten en probeer het opnieuw.",
     "generic": "Er is iets misgegaan. Probeer het opnieuw."
   },
   "button": {

@@ -33,6 +33,7 @@
     "wrongPassword": "Mot de passe incorrect. Veuillez réessayer.",
     "passwordRequired": "Veuillez entrer le mot de passe.",
     "passwordNotConfigured": "Ce profil n'a pas de mot de passe défini.",
+    "tooManyAttempts": "Trop de mots de passe incorrects. Veuillez patienter 15 minutes et réessayer.",
     "generic": "Une erreur s'est produite. Veuillez réessayer."
   },
   "button": {

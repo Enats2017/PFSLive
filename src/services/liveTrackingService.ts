@@ -5,6 +5,7 @@ import { liveTrackingBibsParam } from '../utils/liveMapBibs';
 import { fetchWithTimeout, FetchTimeoutError, parseRetryAfter } from '../utils/fetchWithTimeout';
 import { AppError } from './api';
 import { rememberBibOwners } from '../utils/followStorage';
+import { trackingGrantStore } from './trackingGrantStore';
 
 // ✅ Deadline for one live-map request (app audit 2026-11-26). Android fetch
 // has no timeout of its own: a hung first load left the spinner up forever
@@ -180,6 +181,15 @@ class LiveTrackingService {
             const bibsParam = liveTrackingBibsParam(followedBibs, eventSource);
             if (bibsParam !== null) {
                 requestBody.bibs = bibsParam;
+            }
+
+            // ✅ Private runners whose password this phone gave (cyber audit
+            // item 11): {"<customer_app_id>": "<grant>"}, unexpired only. None
+            // (always, while the server switch is off) = field left out, so the
+            // request and its server cache key stay as before.
+            const trackingGrants = await trackingGrantStore.requestField();
+            if (trackingGrants) {
+                requestBody.tracking_grants = trackingGrants;
             }
 
             console.log('📡 Live tracking request:', requestBody);
