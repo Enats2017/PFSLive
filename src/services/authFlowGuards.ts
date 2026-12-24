@@ -64,6 +64,8 @@ export function otpTokenInvalidKey(purpose: OtpPurposeLike, code: string): strin
   if (purpose === 'registration' || purpose === 'device_change') {
     return 'tokenInvalidMaybeVerified';
   }
+  // The shop ends an e-mail change 24 h after its code expired: nothing to register.
+  if (purpose === 'email_change' && code === 'verification_token_invalid') return 'emailChangeExpired';
   return 'tokenInvalid';
 }
 

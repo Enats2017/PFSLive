@@ -22,6 +22,7 @@
     "tokenInvalidTitle": "Ongeldige Verificatielink",
     "tokenInvalid": "Deze verificatielink is ongeldig of verlopen. Registreer opnieuw.",
     "tokenInvalidMaybeVerified": "Deze code kan niet meer gebruikt worden. Hebt u deze stap al voltooid? Meld u dan gewoon aan met uw e-mailadres en wachtwoord. Begin anders opnieuw.",
+    "emailChangeExpired": "Deze code kan niet meer gebruikt worden. Is je e-mailadres nog niet gewijzigd? Ga dan terug naar je account en vul het nieuwe adres opnieuw in met je huidige wachtwoord.",
     "registerAgainTitle": "Code geblokkeerd",
     "registerAgain": "Deze code kan niet meer gebruikt worden. Registreer opnieuw met hetzelfde e-mailadres om een nieuwe code te ontvangen.",
     "alreadyVerifiedTitle": "Al Geverifieerd",

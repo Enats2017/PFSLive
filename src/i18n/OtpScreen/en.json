@@ -22,6 +22,7 @@
     "tokenInvalidTitle": "Invalid verification link",
     "tokenInvalid": "This verification link is invalid or has expired. Please register again.",
     "tokenInvalidMaybeVerified": "This code can no longer be used. If you already completed this step, simply log in with your email and password. Otherwise, start again.",
+    "emailChangeExpired": "This code can no longer be used. If your e-mail address has not changed yet, go back to your account and enter the new address again with your current password.",
     "registerAgainTitle": "Code blocked",
     "registerAgain": "This code can no longer be used. Please register again with the same email address to receive a new code.",
     "alreadyVerifiedTitle": "Already verified",

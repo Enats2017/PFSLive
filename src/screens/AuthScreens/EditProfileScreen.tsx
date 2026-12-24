@@ -398,6 +398,19 @@ const EditProfileScreen = () => {
                 return
             }
 
+            // The code expired more than 24 h ago: the shop wants the password again.
+            // The waiting address goes into the form, which brings up that field.
+            const passwordError = currentPasswordErrorCode(result.fieldErrors)
+            if (passwordError) {
+                setField('email', serverPendingEmail)
+                setField('currentPassword', '')
+                toastError(
+                    t('profile:emailChange.resend_failed_title'),
+                    t(`profile:validation.${passwordError === 'too_many_attempts' ? passwordError : 'current_password_required_email'}`),
+                )
+                return
+            }
+
             if (!pendingVerifyFailedOnField(result.fieldErrors)) {
                 // Offline, a dead session, a server error: say THAT and leave the
                 // field alone - it was being reported as "address taken".

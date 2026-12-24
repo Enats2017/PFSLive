@@ -223,8 +223,8 @@ const OTPVerificationScreen: React.FC<OTPVerificationScreenProps> = ({
             // ✅ The "maybe already verified" text is 4-8 lines at 320-393pt (fr /
             // nl, larger text): a toast shows 2, and the inline copy is under the
             // keyboard in landscape - an Alert shows all of it (layout audit 2026-11-26).
-            if (key === 'tokenInvalidMaybeVerified') {
-              Alert.alert(t('otp:errors.tokenInvalidTitle'), t(`otp:errors.${key}`));
+            if (key !== 'tokenInvalid') {
+              Alert.alert(t(isEmailChange ? 'otp:errors.expiredTitle' : 'otp:errors.tokenInvalidTitle'), t(`otp:errors.${key}`));
             } else {
               showErrorToast(t('otp:errors.tokenInvalidTitle'), t(`otp:errors.${key}`));
             }
@@ -343,8 +343,8 @@ const OTPVerificationScreen: React.FC<OTPVerificationScreenProps> = ({
           const key = otpTokenInvalidKey(purpose, errorCode) ?? 'tokenInvalid';
           if (purpose === 'registration') await pendingOtpService.clear();
           setError(t(`otp:errors.${key}`));
-          if (key === 'tokenInvalidMaybeVerified') {
-            Alert.alert(t('otp:errors.tokenInvalidTitle'), t(`otp:errors.${key}`));
+          if (key !== 'tokenInvalid') {
+            Alert.alert(t(isEmailChange ? 'otp:errors.expiredTitle' : 'otp:errors.tokenInvalidTitle'), t(`otp:errors.${key}`));
           } else {
             showErrorToast(t('otp:errors.tokenInvalidTitle'), t(`otp:errors.${key}`));
           }
