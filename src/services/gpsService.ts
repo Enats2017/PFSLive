@@ -9,7 +9,7 @@ import { API_CONFIG } from '../constants/config';
 import i18n from '../i18n'; // adjust to wherever your configured i18next instance lives
 import { trackingSafetyService } from './trackingSafetyService';
 import { trackingLifecycle } from './trackingLifecycle';
-import { isStaleSession, PREVIOUS_DAY_QUIET_MS } from './trackingSessionRules';
+import { isStaleSession, STALE_SESSION_MS, PREVIOUS_DAY_QUIET_MS } from './trackingSessionRules';
 
 export interface GPSPosition {
   latitude: number;
@@ -737,13 +737,26 @@ const _resetLogBuffer = async (): Promise<void> => {
 // Never throws.
 export const clearUploadedTrackingLog = async (): Promise<void> => {
   try {
-    if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) !== '1') return;
+    if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) !== '1' && !(await _isAbandonedLog())) return;
     if ((await AsyncStorage.getItem(TRACKING_PARAMS_KEY)) !== null) return;
     // Checked last, with no await before the reset. A segment being sealed is
     // left for the next call (app open), it would be written after the reset.
     if (trackingLifecycle.isStarting() || _sealingSeg !== null) return;
     await _deleteTrackingLog();
   } catch { /* the next app open tries again */ }
+};
+
+// A log nobody will upload any more: no session, no pending upload, and nothing
+// written for 24 h. Left by an older app version, or by a kill in the middle of
+// stopStaleSession. The age matters: a Stop killed just before it saved its
+// pending record leaves the same state with a recent log.
+const _isAbandonedLog = async (): Promise<boolean> => {
+  if (trackingLifecycle.isStopping()) return false;
+  if ((await AsyncStorage.getItem(TRACKING_PARAMS_KEY)) !== null) return false;
+  if ((await AsyncStorage.getItem(PENDING_FINISH_KEY)) !== null) return false;
+  if (isLogUploadTaken(await AsyncStorage.getItem(LOG_UPLOADED_KEY))) return false;
+  const log = await _readFullLog();
+  return log.length > 0 && Date.now() - log[log.length - 1].ts > STALE_SESSION_MS;
 };
 
 const _deleteTrackingLog = async (): Promise<void> => {
@@ -2466,13 +2479,23 @@ export const stopWatching = (): Promise<void> => _doFullStop();
 // dropped it. Not sent now either: the server takes a new log row for a Stop, so
 // a late one could end the next race day. A log still waiting for its own upload
 // (PENDING_FINISH_KEY) stays.
+// Told to HomeScreen once (its 1 s tick): it stayed on "Tracking active" over the
+// closed session, and its Stop then uploaded a log under the race home shows now.
+let _staleClosed = false;
+export const takeStaleClose = (): boolean => {
+  const v = _staleClosed;
+  _staleClosed = false;
+  return v;
+};
+
 export const stopStaleSession = async (): Promise<void> => {
   await _doFullStop();
+  _staleClosed = true;
   try {
     if (trackingLifecycle.isStarting() || (await AsyncStorage.getItem(PENDING_FINISH_KEY)) !== null) return;
-    if ((await AsyncStorage.getItem(TRACKING_PARAMS_KEY)) !== null || trackingLifecycle.isStarting()) return;
+    if ((await AsyncStorage.getItem(TRACKING_PARAMS_KEY)) !== null || trackingLifecycle.isStarting() || _sealingSeg !== null) return;
     await _deleteTrackingLog();
-  } catch { /* the next Start drops it */ }
+  } catch { /* an app open more than 24 h later deletes it (_isAbandonedLog) */ }
 };
 
 // ✅ PUBLIC: background finish-and-stop. Called from locationService.processQueue
@@ -3333,6 +3356,7 @@ export const gpsService = {
       await AsyncStorage.removeItem(NEAR_FINISH_KEY);
       await AsyncStorage.removeItem(LAST_LOC_FIRE_KEY);
       await AsyncStorage.removeItem(LOG_UPLOADED_KEY);
+      _staleClosed = false;
       // ✅ A previous session's log upload still waiting (Stop / finish while
       // offline or killed) belongs to the log reset above (or, on a same-race
       // resume, to a log that now keeps growing). Kept, HomeScreen's retry

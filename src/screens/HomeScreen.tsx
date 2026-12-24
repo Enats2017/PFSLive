@@ -30,7 +30,7 @@ import {
   gpsService, BACKGROUND_SENT_COUNT_KEY, RACE_FINISHED_KEY,
   ensureBackgroundTaskAlive, TRACKING_LOG_KEY, TrackingLogEntry,
   startBackgroundFetchKeepalive, stopBackgroundFetchKeepalive,
-  isTracking, getTrackingParams, stopWatching, stopStaleSession, attachUi, detachUi, rehydrateTracking,
+  isTracking, getTrackingParams, stopWatching, stopStaleSession, takeStaleClose, attachUi, detachUi, rehydrateTracking,
   LOG_UPLOADED_KEY, getFullTrackingLog,PENDING_FINISH_KEY, FINAL_SENT_COUNT_KEY,
   GPS_HEALTH_KEY, maybeUploadInterimLog, START_BACKGROUNDED_CODE, addLog, getSessionActivity,
   isLogUploadTaken, logClaimValue, clearUploadedTrackingLog,
@@ -1906,6 +1906,22 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   useEffect(() => {
     if (!isGPSActive) return;
     const interval = setInterval(async () => {
+      // ✅ The background closed a session older than 24 h: back to Start, like
+      // the restore below does. Not a Stop: nothing is uploaded.
+      if (takeStaleClose() && !(await isTracking())) {
+        setIsGPSActive(false);
+        isGPSActiveRef.current = false;
+        isSendingDataRef.current = false;
+        setIsSendingData(false);
+        gpsWatchRef.current = null;
+        trackingParamsRef.current = null;
+        setSessionRaceName(undefined);
+        if (queueProcessorRef.current) { clearInterval(queueProcessorRef.current); queueProcessorRef.current = null; }
+        if (raceStartCheckRef.current) { clearInterval(raceStartCheckRef.current); raceStartCheckRef.current = null; }
+        void locationService.drainOrphans();
+        fetchHomeData();
+        return;
+      }
       calculateTimeUntilRace();
 
       // ✅ Sync locationUpdateCount from background task's AsyncStorage counter.
@@ -1973,7 +1989,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
     }, 1000);
     return () => clearInterval(interval);
-  }, [isGPSActive, calculateTimeUntilRace, stopGPSTracking]);
+  }, [isGPSActive, calculateTimeUntilRace, stopGPSTracking, fetchHomeData]);
 
   // ✅ Cleanup on unmount.
   //
