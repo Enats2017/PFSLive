@@ -729,6 +729,25 @@ const _resetLogBuffer = async (): Promise<void> => {
   _lastBgFlushAt = 0;
 };
 
+// ✅ Data kept no longer than needed (cyber audit 08.03): the log holds the
+// runner's positions, and it used to stay on the phone until the next Start.
+// Deletes it (all segments, the memory copy) and the last position, ONLY once
+// the server confirmed the upload ('1', never a running 'claim:') and no session
+// is live or starting. LOG_UPLOADED_KEY stays: it stops a second upload.
+// Never throws.
+export const clearUploadedTrackingLog = async (): Promise<void> => {
+  try {
+    if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) !== '1') return;
+    if ((await AsyncStorage.getItem(TRACKING_PARAMS_KEY)) !== null) return;
+    // Checked last, with no await before the reset. A segment being sealed is
+    // left for the next call (app open), it would be written after the reset.
+    if (trackingLifecycle.isStarting() || _sealingSeg !== null) return;
+    await _resetLogBuffer();
+    await AsyncStorage.removeItem(TRACKING_LOG_KEY);
+    await AsyncStorage.removeItem(LAST_POSITION_KEY);
+  } catch { /* the next app open tries again */ }
+};
+
 // ✅ Upload the tracking log from the BACKGROUND auto-stop path so it doesn't
 // wait for the user to foreground the app. Runs inside the same Transistor wake
 // that detected the finish.
@@ -1747,6 +1766,7 @@ const _processLocationForSendInternal = async (
       // 🏆 / 🛑 finish entries above. LOG_UPLOADED_KEY prevents a double upload
       // when HomeScreen.stopGPSTracking later runs on foreground.
       await _uploadTrackingLogOnFinish(participantId, eventId, sentCount);
+      await clearUploadedTrackingLog();
     }
 
   } catch (err: any) {
@@ -2537,6 +2557,7 @@ export const finishBackgroundStop = async (
       await _flushLogsNow();
     }
   } catch { /* silent */ }
+  await clearUploadedTrackingLog();
 };
 
 // ✅ PUBLIC: full tracking log (all sealed segments + current) and a direct

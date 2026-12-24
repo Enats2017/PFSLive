@@ -33,7 +33,7 @@ import {
   isTracking, getTrackingParams, stopWatching, attachUi, detachUi, rehydrateTracking,
   LOG_UPLOADED_KEY, getFullTrackingLog,PENDING_FINISH_KEY, FINAL_SENT_COUNT_KEY,
   GPS_HEALTH_KEY, maybeUploadInterimLog, START_BACKGROUNDED_CODE, addLog, getSessionActivity,
-  isLogUploadTaken, logClaimValue,
+  isLogUploadTaken, logClaimValue, clearUploadedTrackingLog,
 } from '../services/gpsService';
 import { isStaleSession, computeRaceStartTime, shouldResumePendingStart, isPreviousDaySession } from '../services/trackingSessionRules';
 import { trackingLifecycle, STOP_STUCK_MS } from '../services/trackingLifecycle';
@@ -1722,7 +1722,10 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           // Another upload is still running: it owns the outcome; keep the retry.
           logSettled = false;
         }
-        if (logSettled) await AsyncStorage.removeItem(PENDING_FINISH_KEY);
+        if (logSettled) {
+          await AsyncStorage.removeItem(PENDING_FINISH_KEY);
+          await clearUploadedTrackingLog();
+        }
       } catch { /* silent */ }
     }
 
@@ -2499,6 +2502,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       // Stop (trackingLifecycle) for its whole read → claim → upload: no Stop,
       // no other retry (a second foreground, a second HomeScreen) runs beside it,
       // and a Start waits for it like for a Stop.
+      // First: a log the server already has does not stay on the phone (cyber
+      // audit 08.03) — also one an older app version left. One storage read.
+      await clearUploadedTrackingLog();
       // Nothing pending (almost every open) → never take the lock at all.
       try { if (!(await AsyncStorage.getItem(PENDING_FINISH_KEY))) return; } catch { return; }
       // ✅ Never while a Start runs anywhere (2026-11-26 final check): between
@@ -2581,6 +2587,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           // active. Clearing it here would skip that teardown and leave the live
           // UI showing for a finished race.
           await AsyncStorage.removeItem(PENDING_FINISH_KEY);
+          await clearUploadedTrackingLog();
         }
       } catch { /* silent — flag persists, a later foreground retries */ }
       finally { release(); }
