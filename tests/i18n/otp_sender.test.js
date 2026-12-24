@@ -8,10 +8,10 @@
  * setFrom(LIVIO_STORE_EMAIL, TEXT_LIVIO), and larssie/config.php defines
  * LIVIO_STORE_EMAIL = robot@liviolive.com - the sender the users actually see.
  *
- * When the larssie checkout is present (LARSSIE_DIR, default
- * C:/xampp/htdocs/larssie) the address is read from its config.php and the
- * API's setFrom calls are checked too; without it those checks are skipped,
- * never passed.
+ * Only when LARSSIE_DIR is set by hand, the address is also read from that
+ * checkout's config.php and the API's setFrom calls are checked; otherwise those
+ * checks are skipped, never passed. No default: config.php holds passwords, a
+ * normal test run must not open it (cyber audit).
  *
  * Same rule for the Contact screen's "Other ways to reach us" address: it said
  * support@liviolive.com, but feedback_api.php delivers to and replies from
@@ -26,7 +26,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const EXPECTED_SENDER = 'robot@liviolive.com';
 const EXPECTED_CONTACT = 'info@liviolive.com';
-const LARSSIE = process.env.LARSSIE_DIR || 'C:/xampp/htdocs/larssie';
+const LARSSIE = process.env.LARSSIE_DIR || path.join(ROOT, 'no-larssie-checkout');
 
 let passed = 0, failed = 0, skipped = 0;
 function test(name, fn) {

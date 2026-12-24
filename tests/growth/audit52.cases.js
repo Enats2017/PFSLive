@@ -21,8 +21,9 @@ module.exports = ({ test, SRC }) => {
     assert.strictEqual(notif[1].toUpperCase(), LIVE, 'expo-notifications color');
   });
 
-  test('app.config.js: the OTA runtime is the live store version 1.0.9 (runtimeVersion policy appVersion)', () => {
+  test('app.config.js: the OTA runtime follows the app version (runtimeVersion policy appVersion)', () => {
     assert.ok(/runtimeVersion:\s*\{\s*policy:\s*"appVersion"/.test(cfg), 'runtimeVersion policy is not appVersion');
-    assert.strictEqual((/\bversion:\s*"([^"]+)"/.exec(cfg) || [])[1], '1.0.9');
+    // No fixed number: pinned to 1.0.9 this failed on every later store version, so nobody could trust a red run.
+    assert.ok(/^\d+\.\d+\.\d+$/.test((/\bversion:\s*"([^"]+)"/.exec(cfg) || [])[1] || ''), 'no x.y.z app version');
   });
 };

@@ -237,7 +237,7 @@ async function run(title) {
   for (const t of tests) {
     reset();
     try { await t.fn(); pass++; console.log('  PASS ', t.name); }
-    catch (e) { fail++; console.log('  FAIL ', t.name, '\n        ', (e && e.message || e).split('\n').join('\n         ')); }
+    catch (e) { fail++; console.log('  FAIL ', t.name, '\n        ', String((e && (e.message || e.stack)) || e).split('\n').join('\n         ')); }
   }
   tests.length = 0;
   return { pass, fail };

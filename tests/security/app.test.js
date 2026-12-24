@@ -133,7 +133,18 @@ test('URLs from the API are opened only when they are what they should be', () =
   for (const u of ['tel:0900', 'file:///x', 'livio://event?product_app_id=1', 'intent://x', 'https://', ' ', null]) assert.strictEqual(isWebUrl(u), false, String(u));
   assert.ok(/isStoreUrl\(/.test(code('src/services/versionService.ts')), 'openStore');
   assert.ok(/isHttpsUrl\(/.test(code('src/screens/SettingScreen/UserTrackingSettings.tsx')), 'account deletion link');
-  assert.ok(/isWebUrl\(/.test(code('src/screens/EventDetails/DistanceTab.tsx')), 'register link');
+  assert.ok(/webUrlToOpen\(/.test(code('src/screens/EventDetails/DistanceTab.tsx')), 'register link');
+});
+test('registration link: &amp; from the API is opened as &, and only http(s) opens', () => {
+  const { webUrlToOpen } = load('src/utils/safeUrl.ts');
+  const plain = 'https://club.example/inscription?a=1&b=2&c=3';
+  assert.strictEqual(webUrlToOpen(plain), plain);
+  assert.strictEqual(webUrlToOpen('https://club.example/inscription?a=1&amp;b=2&amp;c=3'), plain);
+  assert.strictEqual(webUrlToOpen(' http://club.example/x '), 'http://club.example/x');
+  for (const u of ['tel:0900', 'intent://x?a=1&amp;b=2', 'javascript:alert(1)', 'https://a&amp;@evil.example/', '', null, undefined]) assert.strictEqual(webUrlToOpen(u), null, String(u));
+  const h = code('src/screens/EventDetails/DistanceTab.tsx');
+  const body = h.slice(h.indexOf('const handleExternalRegister'), h.indexOf('const handleExternalRegister') + 260);
+  assert.ok(/const target = webUrlToOpen\(url\);\s*if \(!target\) return;[^\n]*\s*Linking\.openURL\(target\)/.test(body), 'DistanceTab opens the raw link');
 });
 test('a push without a valid race id opens nothing', () => {
   const s = code('src/screens/HomeScreen.tsx');
@@ -159,6 +170,45 @@ test('verify_tracking_password: a 401 ends the session like every other authenti
 test('the live-tracking password and grants are never logged', () => {
   assert.ok(!/console\.\w+\([^\n]*(body|json)\b/i.test(code('src/services/settingsService.ts')), 'settings body / answer logged');
   assert.ok(!/console\.\w+\([^\n]*requestBody\s*\)/.test(code('src/services/liveTrackingService.ts')), 'live tracking request logged');
+  assert.ok(!/console\.\w+\([^)]*\b(json|response|password|grant)\b\s*[,)]/.test(code('src/services/followService.ts')), 'password check answer logged');
+});
+const grantStorage = () => {
+  const store = new Map();
+  const AS = { getItem: async (k) => store.get(k) ?? null, setItem: async (k, v) => { store.set(k, v); }, removeItem: async (k) => { store.delete(k); }, multiRemove: async (ks) => ks.forEach((k) => store.delete(k)) };
+  return { store, AS };
+};
+const GRANTS = '@PFSLive:trackingGrants';
+test('grants: dropped for one runner, or all at once; also while the first read is still running', async () => {
+  const { store, AS } = grantStorage();
+  const later = Math.floor(Date.now() / 1000) + 3600;
+  store.set(GRANTS, JSON.stringify({ 7: { grant: 'a.b', expires: later }, 8: { grant: 'c.d', expires: later } }));
+  const { trackingGrantStore: g } = load('src/services/trackingGrantStore.ts', { '@react-native-async-storage/async-storage': { __esModule: true, default: AS } });
+  await g.drop(7);
+  assert.deepStrictEqual(await g.requestField(), { 8: 'c.d' });
+  assert.deepStrictEqual(Object.keys(JSON.parse(store.get(GRANTS))), ['8']);
+  await g.clear();
+  assert.strictEqual(await g.requestField(), null);
+  assert.ok(!store.has(GRANTS));
+  store.set(GRANTS, JSON.stringify({ 9: { grant: 'e.f', expires: later } }));
+  const { trackingGrantStore: h } = load('src/services/trackingGrantStore.ts', { '@react-native-async-storage/async-storage': { __esModule: true, default: AS } });
+  await Promise.all([h.requestField(), h.clear()]);
+  assert.strictEqual(await h.requestField(), null, 'a read in flight brought them back');
+});
+test('grants: gone after a logout and after another account logs in; kept when the same account logs in again', async () => {
+  const { store, AS } = grantStorage();
+  const secure = new Map(); let cleared = 0;
+  const { tokenService } = load('src/services/tokenService.ts', {
+    '@react-native-async-storage/async-storage': { __esModule: true, default: AS },
+    'expo-secure-store': { getItemAsync: async (k) => secure.get(k) ?? null, setItemAsync: async (k, v) => { secure.set(k, v); }, deleteItemAsync: async (k) => { secure.delete(k); } },
+    './trackingGrantStore': { trackingGrantStore: { clear: async () => { cleared++; } } },
+  }, { __DEV__: false, console: { log() {}, warn() {}, error() {} } });
+  await tokenService.saveCustomerId(5);
+  await tokenService.saveCustomerId(5);
+  assert.strictEqual(cleared, 0, 'same account');
+  await tokenService.saveCustomerId(6);
+  assert.strictEqual(cleared, 1, 'account switch without a logout');
+  await tokenService.removeToken();
+  assert.strictEqual(cleared, 2, 'logout');
 });
 test('a 401 logout says why, and cancels the race-start reminders', () => {
   const nav = code('src/navigation/AppNavigator.tsx');

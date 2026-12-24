@@ -2805,7 +2805,7 @@ const L = () => load('services/locationService').locationService;
     const ts = sent.map((b) => b.timestamp);
     assert.deepStrictEqual(ts, q.slice(0, sent.length).map((f) => f.timestamp), 'oldest first, no duplicates');
     assert.ok(sent.every((b) => b.is_queued === 1), 'all as queued fixes (recorded time kept, no finish pin)');
-    const log = (await load('services/gpsService').getFullTrackingLog()).map((e) => e.msg);
+    const log = logPosts()[0].body.logs.map((e) => e.msg);     // the uploaded copy: the phone's own is deleted after it (08.03)
     assert.ok(log.some((m) => /Finish confirmed during drain \(src:rr\) with 367 fix\(es\) still queued/.test(m)), log.join('\n'));
   });
   test('[#FINISH-PARK-BACKLOG] background budget runs out → the rest waits as leftovers and goes on the next app open', async () => {
@@ -3373,7 +3373,7 @@ const L = () => load('services/locationService').locationService;
       const iPend = fn.indexOf('await AsyncStorage.setItem(PENDING_FINISH_KEY, JSON.stringify({ participantId: stopParticipantId, eventId: stopEventId }));');
       const iDrain = fn.indexOf('await locationService.drainForStop(stopParticipantId, stopEventId)');
       const iSave = fn.indexOf('await locationService.saveTrackingLog(');
-      const iClear = fn.indexOf('if (logSettled) await AsyncStorage.removeItem(PENDING_FINISH_KEY);');
+      const iClear = fn.search(/if \(logSettled\) \{\s*await AsyncStorage\.removeItem\(PENDING_FINISH_KEY\);/);
       assert.ok(at > 0 && iTear > 0 && iPend > iTear && iDrain > iPend && iSave > iDrain && iClear > iSave, 'teardown → pending → drain → upload → clear');
       assert.ok(/if \(uploaded === false\) \{\n\s*logSettled = false;/.test(fn), 'failed upload keeps it pending');
     });
@@ -3597,6 +3597,48 @@ const L = () => load('services/locationService').locationService;
       assert.strictEqual(logs.length, 1, 'uploaded');
       assert.strictEqual(M.store.get('@PFSLive:logUploaded'), '1', 'confirmed');
     });
+    // Cyber audit 08.03: positions leave the phone's storage once the server has them.
+    const logKeys = () => [...M.store.keys()].filter((k) => k.startsWith('@PFSLive:trackingLog') || k === '@PFSLive:lastPosition');
+    test('[#LOG-CLEAR] an uploaded log (all its segments) and the last position are deleted from the phone after the finish', async () => {
+      const g = load('services/gpsService');
+      await startSession('2', '12');
+      for (let i = 0; i < 620; i++) await g.addLog('x', 'fix ' + i);
+      await g.flushTrackingLog();
+      assert.ok(M.store.has('@PFSLive:trackingLogSeg:0'), 'a sealed segment exists');
+      M.api.posted.length = 0;
+      await g.finishBackgroundStop('2', '12');
+      const up = M.api.posted.filter((x) => x.url.includes('save_tracking_log'));
+      assert.strictEqual(up.length, 1);
+      assert.ok(up[0].body.logs.length >= 620, 'the whole log was sent first');
+      assert.deepStrictEqual(logKeys(), [], 'left on the phone');
+      assert.strictEqual(M.store.get('@PFSLive:logUploaded'), '1', 'still marked: the Stop must not upload again');
+      assert.strictEqual((await g.getFullTrackingLog()).length, 0, 'nor in memory');
+    });
+    test('[#LOG-CLEAR] never deleted: a log that was not uploaded, one being uploaded, and the log of a live session', async () => {
+      const g = load('services/gpsService');
+      await startSession('2', '12');
+      await g.addLog('x', 'keep me'); await g.flushTrackingLog();
+      M.api.mode = 'down';
+      await g.finishBackgroundStop('2', '12');
+      assert.ok((await g.getFullTrackingLog()).some((e) => e.msg === 'keep me'), 'failed upload keeps the log');
+      M.store.set('@PFSLive:logUploaded', 'claim:' + M.clock);
+      await g.clearUploadedTrackingLog();
+      assert.ok((await g.getFullTrackingLog()).some((e) => e.msg === 'keep me'), 'upload still running');
+      M.api.mode = 'ok';
+      await startSession('2', '12');
+      await g.addLog('x', 'live'); await g.flushTrackingLog();
+      M.store.set('@PFSLive:logUploaded', '1');
+      await g.clearUploadedTrackingLog();
+      assert.ok((await g.getFullTrackingLog()).some((e) => e.msg === 'live'), 'live session');
+    });
+    test('[#LOG-CLEAR] HomeScreen clears after its Stop, after its retry, and on every app open (logs an older version left)', () => {
+      const s = H();
+      assert.ok(/if \(logSettled\) \{\s*await AsyncStorage\.removeItem\(PENDING_FINISH_KEY\);\s*await clearUploadedTrackingLog\(\);/.test(s), 'Stop');
+      const fn = s.slice(s.indexOf('const drainPendingFinish = async () => {'));
+      const first = fn.indexOf('await clearUploadedTrackingLog();');
+      assert.ok(first > 0 && first < fn.indexOf('if (!(await AsyncStorage.getItem(PENDING_FINISH_KEY))) return;'), 'app open');
+      assert.ok(/await AsyncStorage\.removeItem\(PENDING_FINISH_KEY\);\s*await clearUploadedTrackingLog\(\);/.test(fn), 'retry');
+    });
     test('[#LOG-CLAIM] HomeScreen: Stop keeps its final counts with the pending retry; the retry uses them and takes over only a stale claim', async () => {
       const s = H();
       assert.ok(/await AsyncStorage\.setItem\(PENDING_FINISH_KEY, JSON\.stringify\(\{\n\s*participantId: stopParticipantId, eventId: stopEventId, sent: actualSentCount, queued: remaining,\n\s*\}\)\);/.test(s), 'counts stored before the upload');
@@ -3639,10 +3681,10 @@ const L = () => load('services/locationService').locationService;
       if (starting) { lc.startingRef.current = true; lc.startingAtRef.current = Date.now(); }
       const g = load('services/gpsService');
       await new Function('AsyncStorage', 'PENDING_FINISH_KEY', 'trackingLifecycle', 'cancelled', 'isTracking', 'LOG_UPLOADED_KEY', 'isLogUploadTaken', 'getFullTrackingLog',
-        'locationQueueService', 'BACKGROUND_SENT_COUNT_KEY', 'FINAL_SENT_COUNT_KEY', 'logClaimValue', 'locationService', 'return (async () => {' + body + '\n})();')(
+        'locationQueueService', 'BACKGROUND_SENT_COUNT_KEY', 'FINAL_SENT_COUNT_KEY', 'logClaimValue', 'locationService', 'clearUploadedTrackingLog', 'return (async () => {' + body + '\n})();')(
         AS, 'P', lc, false, async () => false, 'U', g.isLogUploadTaken, async () => [{ ts: 1, icon: 'x', msg: 'old log' }],
         { getQueueSize: async () => 0 }, 'S', 'F', g.logClaimValue,
-        { saveTrackingLog: async (...a) => { uploads.push(a); if (startDuringUpload) { store.delete('P'); store.delete('U'); } return true; } });
+        { saveTrackingLog: async (...a) => { uploads.push(a); if (startDuringUpload) { store.delete('P'); store.delete('U'); } return true; } }, async () => {});
       lc.startingRef.current = false;
       return { uploads, logUploaded: store.get('U') || null, pending: store.get('P') || null, locked: lc.isStopping() };
     };

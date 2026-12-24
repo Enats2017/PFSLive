@@ -68,6 +68,21 @@ const verifyFetch = (delays) => {
   return calls;
 };
 
+test('[05.04] unfollowing a private runner drops the live-tracking grant of that runner only (athlete and event star)', async () => {
+  const KEY = '@PFSLive:trackingGrants';
+  const later = Math.floor(Date.now() / 1000) + 3600;
+  const g = load('services/trackingGrantStore', { raw: true }).trackingGrantStore;
+  const f = load('utils/followStorage', { raw: true });
+  for (const id of [71, 72, 73]) { await g.saveFromVerify(id, { verified: 1, grant: 'g.' + id, grant_expires: later }); await f.followUser(id); }
+  await f.unfollowUser(71);
+  assert.deepStrictEqual(Object.keys(JSON.parse(M.store.get(KEY))), ['72', '73']);
+  await f.smartUnfollow(24, '450', 72);
+  assert.deepStrictEqual(await g.requestField(), { 73: 'g.73' });
+  await f.unfollowUser(73);
+  assert.ok(!M.store.has(KEY));
+  await idle();
+});
+
 (async () => {
   // ── #1 failed upload: retried in-session on a timer ─────────────────────
   test('#1 an upload that failed while the app stays open is retried on a timer (no foreground, no network edge)', async () => {
