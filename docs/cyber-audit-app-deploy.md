@@ -39,8 +39,8 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 | 08.03 | PASS in code | Tracking log and last position deleted once the shop confirms the upload, or when Livio closes a session nobody stopped (24 h); a log that could not be sent stays until it is, or until the next Start |
 | 08.04 | PARTIAL | Deletion runs on the website; the end of login and push on the phone was not tested |
 | 10.03 | PARTIAL | App part done; the shop must enforce the e-mail check; no Log out button (your choice) |
-| 11.02 | PARTIAL | Checks run on every pull request; they block a merge only after you make them required on GitHub; 13 high advisories left |
-| 11.03 | PARTIAL | Lock file, actions pinned to a commit, SBOM in the run's log; updates over the air are not signed |
+| 11.02 | PARTIAL | Checks run on every pull request; they block a merge only after you make them required on GitHub; 13 high advisories left, none of that code is in the app (see Package warnings) |
+| 11.03 | PARTIAL | Lock file, actions pinned to a commit, SBOM in the run's log; signed updates are prepared, off until you add the certificate (see Signed updates) |
 | 11.04 | PARTIAL | Test steps written, not run on a phone |
 | 11.01, 11.05, 10.01, 10.02, 12.x | not in the code | GitHub settings, access, penetration test, AI policy: management evidence |
 
@@ -92,6 +92,42 @@ address without the password. App versions up to 1.0.11 never send it: turn the 
 Shop API: its own suites, because of `logout_api`, `edit_profile_api`, `verify_tracking_password_api`,
 `get_live_tracking_data_api`, `apple_verify_purchase_api`. livio_web: nothing in this branch changes what it receives.
 
+## Package warnings (11.02)
+Checked on 2026-12-24: the 13 high advisories compared with the modules inside the Android and iOS production bundles.
+**None of the vulnerable code is in the app.**
+
+| Package | Where it is | In the app |
+|---|---|---|
+| `sharp`, `tar`, `postcss`, `image-size`, `ws` | tools on the build computer (icons, Expo CLI, Metro, devtools) | no |
+| `firebase`, `@firebase/firestore`, `@firebase/firestore-compat`, `@grpc/grpc-js` | installed with React Native Firebase, never imported | no |
+| `@react-native-firebase/app`, `/analytics` | in the app; listed only because they install `firebase` | not the vulnerable part |
+| `css-select`, `domutils` | installed with `react-native-svg`, for a part the app does not use | no |
+
+Of the 12 moderate ones, two have the vulnerable package itself in the app, in a part it does not use: `fast-xml-parser`
+(the app never calls its validator and sets no stop nodes) and `i18next` (the app only loads its own built-in texts).
+npm offers no safe fix for most of these: it proposes going BACK to Expo 52, Firebase 20 or svg 10. Do not run
+`npm audit fix --force`. They go away with the next Expo SDK upgrade, a separate project with its own phone tests.
+
+## Signed updates (11.03, steps for you)
+The code is ready and does nothing until `certs/certificate.pem` exists. Expo offers this only on its **Production and
+Enterprise plans**: check yours first at expo.dev, Billing. Without such a plan do not add the certificate.
+1. In the project folder, with a key folder OUTSIDE the project:
+   `npx expo-updates codesigning:generate --key-output-directory D:\livio-update-keys --certificate-output-directory certs --certificate-validity-duration-years 10 --certificate-common-name "Livio"`
+2. Put `private-key.pem` in a password manager and one offline backup. Never in git, chat, e-mail or the Expo dashboard.
+   If it is lost, phones with this build accept no more updates; only a new store version helps.
+3. Commit only `certs/certificate.pem` (public). `npm run test:security-secrets` fails if anything else is in it.
+4. Raise `version` in `app.config.js` and make a new store build: the certificate is part of the build.
+5. From then on: `eas update ... --private-key-path D:\livio-update-keys\private-key.pem`. For a fix to an OLDER,
+   unsigned store version, publish from that version's own code, without the certificate.
+6. Check once on a preview build: a signed update arrives; an update signed with another key is not applied.
+
+## Required checks on GitHub (11.01, 11.02, steps for you)
+1. Open a pull request from `fix/cyber-audit-apps-v0.1` to `master` and wait until `tests` and `dependencies` are done.
+2. Settings, Branches, Add branch protection rule, name `master`.
+3. Turn on "Require a pull request before merging" and "Require status checks to pass before merging"; search and add
+   `tests` and `dependencies` (they can be found only after their first run). Turn on "Do not allow bypassing".
+4. Leave force pushes and deletions off, and save. On a private repository GitHub may ask for a paid plan.
+
 ## Known limits
 Decided by you:
 - No Log out button in the app, so the server logout is never called by it. A session ends by a password change, an
@@ -102,5 +138,5 @@ Decided by you:
 Open, for you to decide:
 - No certificate pinning.
 - Android backup stays on (existing choice): it holds queued positions and settings, not the login token.
-- 25 advisories left; their fixes need major versions (Expo SDK, Firebase, svg, worklets, i18next, fast-xml-parser, sharp).
-- Updates over the air are not signed (EAS code signing).
+- 25 package advisories (see Package warnings).
+- Signed updates: needs an Expo Production or Enterprise plan and your key (see Signed updates).
