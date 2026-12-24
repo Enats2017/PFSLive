@@ -45,6 +45,7 @@
     "password_too_long": "Le mot de passe doit contenir moins de 20 caractères",
     "passwords_do_not_match": "Les mots de passe ne correspondent pas",
     "current_password_required": "Saisissez votre mot de passe actuel pour en définir un nouveau",
+    "current_password_required_email": "Saisissez votre mot de passe actuel pour modifier votre adresse e-mail",
     "current_password_incorrect": "Votre mot de passe actuel est incorrect",
     "too_many_attempts": "Trop de mots de passe incorrects. Veuillez patienter 15 minutes et réessayer.",
     "email_invalid": "Veuillez entrer une adresse e-mail valide",

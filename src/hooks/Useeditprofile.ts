@@ -15,6 +15,7 @@ import {
     EditProfileFailure,
     tryBeginSubmit,
     endSubmit,
+    needsCurrentPassword,
 } from '../services/authFlowGuards'
 
 export interface EditProfileForm {
@@ -233,12 +234,16 @@ export const useEditProfile = (initialProfile: Profile | null) => {
         if (candidate.password && candidate.password !== candidate.confirmPassword)
             newErrors.confirmPassword = t('profile:validation.passwords_do_not_match')
 
-        if (candidate.password && !candidate.currentPassword)
-            newErrors.currentPassword = t('profile:validation.current_password_required')
+        if (passwordNeeded(candidate) && !candidate.currentPassword)
+            newErrors.currentPassword = t(candidate.password
+                ? 'profile:validation.current_password_required'
+                : 'profile:validation.current_password_required_email')
 
         setErrors(newErrors)
         return Object.keys(newErrors).length === 0
     }
+
+    const passwordNeeded = (f: EditProfileForm) => needsCurrentPassword(f, initialProfile?.email)
 
     const submit = useCallback(async (
         overrides?: Partial<EditProfileForm>,
@@ -282,7 +287,8 @@ export const useEditProfile = (initialProfile: Profile | null) => {
             country_id: effective.country_id ? Number(effective.country_id) : undefined,
             // ✅ Use language selected in form instead of getCurrentLanguageId()
             language_id: effective.language_id,
-            ...(effective.password && { password: effective.password, current_password: effective.currentPassword }),
+            ...(effective.password && { password: effective.password }),
+            ...(passwordNeeded(effective) && { current_password: effective.currentPassword }),
             ...(removePicture && { remove_profile_picture: '1' as '1' }),
             ...(opts?.cancelEmailChange && { cancel_email_change: '1' as '1' }),
             // ✅ Only sent when the date being saved actually asks for it. Ticking
@@ -355,7 +361,7 @@ export const useEditProfile = (initialProfile: Profile | null) => {
             setLoading(false)
             endSubmit(submittingRef)
         }
-    }, [form, picture, removePicture, t])
+    }, [form, picture, removePicture, t, initialProfile])
 
     // MySQL returns an unset DATE as '0000-00-00' (and some drivers as '0000-00-00 00:00:00').
     // Treat those — and any all-zero variant — as empty so the DOB field renders blank.

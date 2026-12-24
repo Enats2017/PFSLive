@@ -351,7 +351,8 @@ const EditProfileScreen = () => {
     }, [submit, navigation, t, form.language_id, changeLanguage, reportSaveFailure])
 
      const handleSave = useCallback(async () => {
-        if (emailChangeReady) {
+        // Without the current password: performSave shows that inline, no popup first.
+        if (emailChangeReady && form.currentPassword) {
             setShowEmailConfirm(true)
             return
         }
@@ -359,7 +360,7 @@ const EditProfileScreen = () => {
         // runs the real validation and surfaces the inline error, so the user
         // never gets prompted to confirm something that cannot be sent.
         await performSave()
-    }, [emailChangeReady, performSave])
+    }, [emailChangeReady, form.currentPassword, performSave])
 
      const handleConfirmEmailChange = useCallback(async () => {
         // The modal stays up while the request is in flight — `loading` drives a
@@ -473,6 +474,21 @@ const EditProfileScreen = () => {
 
     const consentLocked = Number(profile?.parent_consent) === 1
 
+    // Asked with a new password and with a new e-mail (cyber audit item 13):
+    // one field, shown under the e-mail while that is being changed.
+    const currentPasswordField = (
+        <FloatingLabelInput
+            label={t('profile:labels.current_password')}
+            value={form.currentPassword}
+            onChangeText={(v) => setField('currentPassword', v)}
+            iconName="key-outline"
+            isPassword
+            editable={!loading}
+            error={!!errors.currentPassword}
+            errorMessage={errors.currentPassword}
+        />
+    )
+
     return (
         <SafeAreaView style={commonStyles.container} edges={safeEdges}>
             <AppHeader title={t('common:band.account')} showLogo={true} showBack />
@@ -578,6 +594,8 @@ const EditProfileScreen = () => {
                             </View>
                         )}
                     </View>
+
+                    {emailDirty && currentPasswordField}
 
                     {/* ✅ An unconfirmed address from an earlier save. Without this
                         the pending state is invisible — the server holds it but
@@ -769,17 +787,7 @@ const EditProfileScreen = () => {
                         subtitle={t('profile:sections.password_hint')}
                     />
 
-                    {/* Asked with a new password (cyber audit item 13). */}
-                    <FloatingLabelInput
-                        label={t('profile:labels.current_password')}
-                        value={form.currentPassword}
-                        onChangeText={(v) => setField('currentPassword', v)}
-                        iconName="key-outline"
-                        isPassword
-                        editable={!loading}
-                        error={!!errors.currentPassword}
-                        errorMessage={errors.currentPassword}
-                    />
+                    {!emailDirty && currentPasswordField}
 
                     <FloatingLabelInput
                         label={t('profile:labels.new_password')}

@@ -45,6 +45,7 @@
     "password_too_long": "Password must be less than 20 characters",
     "passwords_do_not_match": "Passwords do not match",
     "current_password_required": "Enter your current password to set a new one",
+    "current_password_required_email": "Enter your current password to change your email address",
     "current_password_incorrect": "Your current password is incorrect",
     "too_many_attempts": "Too many wrong passwords. Please wait 15 minutes and try again.",
     "email_invalid": "Please enter a valid email address",

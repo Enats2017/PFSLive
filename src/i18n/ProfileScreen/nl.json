@@ -45,6 +45,7 @@
     "password_too_long": "Wachtwoord moet minder dan 20 tekens bevatten",
     "passwords_do_not_match": "Wachtwoorden komen niet overeen",
     "current_password_required": "Vul je huidige wachtwoord in om een nieuw in te stellen",
+    "current_password_required_email": "Vul je huidige wachtwoord in om je e-mailadres te wijzigen",
     "current_password_incorrect": "Je huidige wachtwoord is onjuist",
     "too_many_attempts": "Te veel onjuiste wachtwoorden. Wacht 15 minuten en probeer het opnieuw.",
     "email_invalid": "Voer een geldig e-mailadres in",

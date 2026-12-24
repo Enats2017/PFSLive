@@ -134,6 +134,17 @@ export function usablePendingOtp(
  * user leaves on purpose, and offered back next time - same account only.
  * Passwords and the picked photo are never part of it.
  */
+/**
+ * ✅ Edit Profile asks the current password for a new password AND for a new
+ * e-mail address (cyber audit 2026-12-24): with only the first, an unlocked
+ * phone could change the address, confirm it in another mailbox and then use
+ * "Forgot password". The shop must check it too; older shops ignore the field.
+ */
+export function needsCurrentPassword(form: { password: string; email: string }, savedEmail: string | null | undefined): boolean {
+  const saved = (savedEmail ?? '').trim().toLowerCase();
+  return !!form.password || (!!saved && form.email.trim().toLowerCase() !== saved);
+}
+
 export const PROFILE_DRAFT_FIELDS = [
   'firstname', 'lastname', 'email', 'city', 'dob', 'gender',
   'countryName', 'country_id', 'country_iso', 'language_id', 'parentConsent',
