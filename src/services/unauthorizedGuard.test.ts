@@ -224,6 +224,18 @@ test('a new e-mail address needs the current password too (else: change it, conf
   assert.strictEqual((screen.match(/\{(!?)emailDirty && currentPasswordField\}/g) || []).length, 2, 'field next to the e-mail while that changes, else with the new password');
 });
 
+test('a missing or wrong current password is also said near Save (the field is higher up)', () => {
+  const { currentPasswordErrorCode } = require('./authFlowGuards');
+  assert.strictEqual(currentPasswordErrorCode(['email_invalid', 'current_password_incorrect']), 'current_password_incorrect');
+  assert.strictEqual(currentPasswordErrorCode(['too_many_attempts']), 'too_many_attempts');
+  assert.strictEqual(currentPasswordErrorCode(['current_password_required_email']), 'current_password_required_email');
+  assert.strictEqual(currentPasswordErrorCode(['email_invalid']), null);
+  assert.strictEqual(currentPasswordErrorCode(undefined), null);
+  const screen = read('screens/AuthScreens/EditProfileScreen.tsx');
+  assert.ok(/currentPasswordErrorCode\(result\.fieldErrors\)[\s\S]{0,200}toastError\(/.test(screen), 'screen stays silent');
+  assert.ok(/fieldErrors: missingPassword \? \[missingPassword\] : undefined/.test(read('hooks/Useeditprofile.ts')), 'the local check reports no code');
+});
+
 test('login and device change explain too_many_attempts', () => {
   const s = read('screens/AuthScreens/LoginScreen.tsx');
   const n = (s.match(/case 'too_many_attempts':[\s\S]{0,200}login:errors\.tooManyAttempts/g) || []).length;
