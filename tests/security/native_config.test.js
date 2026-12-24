@@ -84,6 +84,13 @@ test('iOS purpose texts say what the data is for (not the plugins\' generic ones
   }
   assert.ok(/background|minimi[sz]ed|locked/i.test(prod.plist.NSLocationAlwaysAndWhenInUseUsageDescription));
 });
+test('Expo itself resolves the nl / fr files to plain InfoPlist strings (nested ios key understood)', async () => {
+  const { getResolvedLocalesAsync } = require(require.resolve('@expo/config-plugins/build/utils/locales', { paths: [path.join(ROOT, 'node_modules/expo')] }));
+  const ios = await getResolvedLocalesAsync(dir, prod.cfg.locales, 'ios');
+  for (const l of ['en', 'nl', 'fr']) for (const k of TEXTS) assert.strictEqual(typeof ios[l]?.[k], 'string', `${l} ${k}`);
+  const android = await getResolvedLocalesAsync(dir, prod.cfg.locales, 'android');
+  assert.deepStrictEqual(android.nl, {}, 'no iOS key may land in Android strings.xml');
+});
 test('iOS purpose texts exist in English, Dutch and French', () => {
   const texts = {};
   for (const l of ['en', 'nl', 'fr']) {

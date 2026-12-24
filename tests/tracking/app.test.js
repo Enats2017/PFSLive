@@ -2678,6 +2678,45 @@ const L = () => load('services/locationService').locationService;
       assert.ok(M.sdkDelivers());
       assert.strictEqual(M.appCbs.length, 0);
     });
+
+    // Cyber audit 2026-12-24: the finish path clears the params BEFORE it stops the engine. Killed in between, or
+    // stop() refused, and stopOnTerminate:false + startOnBoot:true kept the GPS on with no code left to stop it.
+    const orphan = () => {
+      const BG = require('react-native-background-geolocation').default;
+      const real = BG.stop; const calls = { stop: 0 };
+      BG.stop = async () => { calls.stop++; M.sdk.enabled = false; return { enabled: false }; };
+      M.store.delete(PARAMS); M.sdk.enabled = true;
+      return { calls, restore: () => { BG.stop = real; } };
+    };
+    test('[#ORPHAN-ENGINE] engine still on without a session: the next launch turns it off', async () => {
+      const o = orphan(); M.os = 'android'; M.appState = 'active';
+      try {
+        load('services/gpsService'); await settle18();
+        assert.strictEqual(o.calls.stop, 1); assert.strictEqual(M.sdk.enabled, false);
+      } finally { o.restore(); }
+    });
+    test('[#ORPHAN-ENGINE] Android headless wake without a session turns it off too (Livio not opened)', async () => {
+      const o = orphan(); headlessBoot(); M.sdk.enabled = false;
+      try {
+        const g = load('services/gpsService'); await settle18();
+        M.sdk.enabled = true;
+        await g.headlessTask({ name: 'location', params: { coords: { latitude: 50.1, longitude: 5.1 }, timestamp: new Date(M.clock).toISOString() } });
+        assert.strictEqual(o.calls.stop, 1); assert.strictEqual(M.sdk.enabled, false);
+      } finally { o.restore(); }
+    });
+    test('[#ORPHAN-ENGINE] never during a Start, never with a live session', async () => {
+      const o = orphan(); M.os = 'android'; M.appState = 'active'; M.sdk.enabled = false;
+      const lc = load('services/trackingLifecycle').trackingLifecycle;
+      try {
+        const g = load('services/gpsService'); await settle18();
+        M.sdk.enabled = true; lc.startingRef.current = true; lc.startingAtRef.current = Date.now();
+        await g.rehydrateTracking();
+        assert.strictEqual(o.calls.stop, 0, 'stopped under a Start');
+        lc.startingRef.current = false; live();
+        await g.rehydrateTracking();
+        assert.strictEqual(o.calls.stop, 0, 'stopped a live session');
+      } finally { lc.startingRef.current = false; o.restore(); }
+    });
   }
   results.push(await run('18. Android headless relaunch: ready() deferred until Livio is opened (bibs 151 / 353 / 2 / 459)'));
 
@@ -3348,30 +3387,32 @@ const L = () => load('services/locationService').locationService;
 
     // ── finding 7: 401 while tracking ──
     test('[#AUTH-401] login rejected mid-race → token + session kept, asked ONCE to log in; idle → logged out AND told; no token → silent as before', async () => {
-      const body = lift(/const handleUnauthorized = useCallback\(async \(hadToken: boolean\) => \{([\s\S]*?)\n  \}, \[logout\]\);/, 'handleUnauthorized');
+      const body = lift(/const handleUnauthorized = useCallback\(async \(hadToken: boolean, token: string \| null = null\) => \{([\s\S]*?)\n  \}, \[logout\]\);/, 'handleUnauthorized');
       const make = (live) => {
-        const o = { removed: 0, logout: 0, prompts: [], cancelled: 0, home: [] };
-        const fn = new Function('isGPSActiveRef', 'isTracking', 'loginPromptShownRef', 'setLoginPrompt', 'tokenService', 'logout', 'setHasToken', 'setHomeData', 'startReminderService', 'hadToken', 'isStarting',
+        const o = { removed: 0, logout: 0, prompts: [], cancelled: 0, home: [], marked: [] };
+        const fn = new Function('isGPSActiveRef', 'isTracking', 'loginPromptShownRef', 'setLoginPrompt', 'tokenService', 'logout', 'setHasToken', 'setHomeData', 'startReminderService', 'hadToken', 'isStarting', 'markSessionEnded', 'token',
           'return (async () => {' + body + '\n})();');
         const ref = { current: false };
         o.starting = false;
         o.call = (hadToken) => fn({ current: live }, async () => live, ref, (v) => o.prompts.push(v),
           { removeToken: async () => { o.removed++; } }, () => { o.logout++; }, () => {}, (v) => o.home.push(v),
-          { cancel: async () => { o.cancelled++; } }, hadToken, () => o.starting);
+          { cancel: async () => { o.cancelled++; } }, hadToken, () => o.starting, (v) => o.marked.push([v, o.removed]), 'tok');
         return o;
       };
       let o = make(true);
       await o.call(true); await o.call(true);
       assert.deepStrictEqual([o.removed, o.logout, o.prompts, o.home], [0, 0, ['tracking'], []], 'tracking: nothing torn down, one prompt');
+      assert.deepStrictEqual(o.marked, [], 'mid-race: a later 401 must still be handled');
       o = make(false);
       await o.call(true);
       assert.deepStrictEqual([o.removed, o.logout, o.prompts, o.cancelled, o.home], [1, 1, ['ended'], 1, [null]], 'idle: logged out and told');
+      assert.deepStrictEqual(o.marked, [['tok', 0]], 'marked as ended before the token is wiped');
       o = make(false);
       await o.call(false);
       assert.deepStrictEqual([o.removed, o.logout, o.prompts], [1, 1, []], 'no token: silent');
       const s = H();
       const f = s.slice(s.indexOf('const fetchHomeData = useCallback('), s.indexOf('}, [handleUnauthorized]);'));
-      assert.strictEqual((f.match(/await handleUnauthorized\(!!token\);/g) || []).length, 2, 'both 401 paths');
+      assert.strictEqual((f.match(/await handleUnauthorized\(!!token, token\);/g) || []).length, 2, 'both 401 paths');
       assert.ok(!/tokenService\.removeToken\(\)/.test(f), 'fetchHomeData no longer logs out by itself');
       assert.ok(/visible=\{loginPrompt !== null\}/.test(s) && /navigation\.navigate\('LoginScreen'\)/.test(s), 'prompt → LoginScreen');
     });
@@ -3569,11 +3610,11 @@ const L = () => load('services/locationService').locationService;
     });
     // 8. 401 during the Start's own refetch
     test('[#AUTH-401] a 401 on the fresh home fetch INSIDE Start keeps the token and asks to log in (no logout mid-start)', async () => {
-      const body = lift(/const handleUnauthorized = useCallback\(async \(hadToken: boolean\) => \{([\s\S]*?)\n  \}, \[logout\]\);/, 'handleUnauthorized');
+      const body = lift(/const handleUnauthorized = useCallback\(async \(hadToken: boolean, token: string \| null = null\) => \{([\s\S]*?)\n  \}, \[logout\]\);/, 'handleUnauthorized');
       const o = { removed: 0, prompts: [] };
-      await new Function('isGPSActiveRef', 'isTracking', 'loginPromptShownRef', 'setLoginPrompt', 'tokenService', 'logout', 'setHasToken', 'setHomeData', 'startReminderService', 'hadToken', 'isStarting',
+      await new Function('isGPSActiveRef', 'isTracking', 'loginPromptShownRef', 'setLoginPrompt', 'tokenService', 'logout', 'setHasToken', 'setHomeData', 'startReminderService', 'hadToken', 'isStarting', 'markSessionEnded', 'token',
         'return (async () => {' + body + '\n})();')({ current: false }, async () => false, { current: false }, (v) => o.prompts.push(v),
-        { removeToken: async () => { o.removed++; } }, () => {}, () => {}, () => {}, { cancel: async () => {} }, true, () => true);
+        { removeToken: async () => { o.removed++; } }, () => {}, () => {}, () => {}, { cancel: async () => {} }, true, () => true, () => { throw new Error('marked during a Start'); }, 'tok');
       assert.deepStrictEqual(o, { removed: 0, prompts: ['tracking'] });
     });
     // 9. OS banner tap after the in-app popup

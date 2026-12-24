@@ -110,8 +110,10 @@ test('Android share: only content:// from another app (a file:// path could name
   const { isSharedContentUri } = deepLink();
   assert.strictEqual(isSharedContentUri('content://com.whatsapp.provider.media/item/1'), true);
   assert.strictEqual(isSharedContentUri('content://eu.passionforsports.livio.SharingFileProvider/cache/Trail%20Route.gpx'), true, 'a route downloaded in Livio');
+  assert.strictEqual(isSharedContentUri('content://eu.passionforsports.livio.SharingFileProvider/cache/Marathon%20incl..gpx'), true, 'a distance name ending in a dot');
   for (const u of ['content://eu.passionforsports.livio.SharingFileProvider/x/..%2f..%2fdatabases/RKStorage.gpx', 'file:///data/data/eu.passionforsports.livio/databases/RKStorage', 'https://evil.example/x.gpx',
-    'content://eu.passionforsports.livio.FileSystemFileProvider/x', 'content://0@EU.passionforsports.livio.provider/x', '', null]) {
+    'content://eu.passionforsports.livio.FileSystemFileProvider/x', 'content://%65u.passionforsports.livio.FileSystemFileProvider/x/a.json',
+    'content://0%40eu.passionforsports.livio.provider/x', 'content://eu.passionforsports.livio.SharingFileProvider/a/../b.gpx', 'content://0@EU.passionforsports.livio.provider/x', '', null]) {
     assert.strictEqual(isSharedContentUri(u), false, String(u));
   }
   assert.ok(/isSharedContentUri\(result\.uri\)/.test(code('App.tsx')), 'App.tsx does not check the shared uri');
@@ -152,6 +154,38 @@ test('verify_tracking_password: a 401 ends the session like every other authenti
   }, { fetch: async () => ({ status: 401, ok: false, json: async () => ({ success: false, error: 'unauthorized' }) }), __DEV__: false });
   await assert.rejects(followService.verifyTrackingPassword(7, 'x'), /unauthorized/);
   assert.deepStrictEqual(seen, [token]);
+});
+
+test('the live-tracking password and grants are never logged', () => {
+  assert.ok(!/console\.\w+\([^\n]*(body|json)\b/i.test(code('src/services/settingsService.ts')), 'settings body / answer logged');
+  assert.ok(!/console\.\w+\([^\n]*requestBody\s*\)/.test(code('src/services/liveTrackingService.ts')), 'live tracking request logged');
+});
+test('a 401 logout says why, and cancels the race-start reminders', () => {
+  const nav = code('src/navigation/AppNavigator.tsx');
+  const reset = nav.slice(nav.indexOf('resetToLogin: ()'), nav.indexOf('setSessionEndedHandler(null)'));
+  assert.ok(/toastError\(\s*i18n\.t\('errorScreen:codes\.session_expired\.title'\)/.test(reset), 'no message');
+  const logout = nav.slice(nav.indexOf('const logout = useCallback'), nav.indexOf('setSessionEndedHandler({'));
+  assert.ok(/startReminderService\.cancel\(\)/.test(logout), 'reminders keep running after a logout');
+});
+test('Home ended the session itself: a late 401 of the same token does not close its popup', () => {
+  const home = code('src/screens/HomeScreen.tsx');
+  const h = home.slice(home.indexOf('const handleUnauthorized = useCallback'), home.indexOf('const fetchHomeData'));
+  const mark = h.indexOf('markSessionEnded(');
+  assert.ok(mark > 0 && mark < h.indexOf('tokenService.removeToken()'), 'the token is not marked as ended before it is wiped');
+  assert.ok(mark > h.indexOf('return;'), 'must not run mid-race');
+});
+test('feedback typed before a 401 logout is still there after logging in again (same account only)', () => {
+  const { feedbackDraft } = load('src/services/feedbackDraft.ts');
+  feedbackDraft.keep(7, { topic: 'bug', message: 'long text' });
+  assert.strictEqual(feedbackDraft.take(8), null, 'another account');
+  assert.strictEqual(feedbackDraft.take(7), null, 'dropped once another account asked');
+  feedbackDraft.keep(7, { topic: 'bug', message: 'long text' });
+  assert.deepStrictEqual(feedbackDraft.take(7), { topic: 'bug', message: 'long text' });
+  assert.strictEqual(feedbackDraft.take(7), null, 'restored once');
+  feedbackDraft.keep(null, { topic: 'bug', message: 'x' });
+  assert.strictEqual(feedbackDraft.take(null), null, 'no account');
+  const s = code('src/screens/ProfileScreen/ContactFeedbackScreen.tsx');
+  assert.ok(/result\.error === 'unauthorized'[\s\S]{0,80}feedbackDraft\.keep\(/.test(s) && /feedbackDraft\.take\(/.test(s), 'screen not wired');
 });
 
 // ── Purchases ───────────────────────────────────────────────────────────────

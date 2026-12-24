@@ -45,10 +45,10 @@ try {
     const hits = code.match(/https?:\/\/(192\.168|10\.\d+|172\.(1[6-9]|2\d|3[01]))\.\d+/g) || [];
     assert.deepStrictEqual([...new Set(hits)], []);
   });
-  test('the console is silenced before any other app module runs', () => {
-    const entry = js.slice(js.lastIndexOf('__d(', js.indexOf('registerHeadlessTask(headlessTask')));
+  // That it runs FIRST is checked in app.test.js (first import of index.ts).
+  test('the module that silences the console is in the bundle', () => {
     const at = js.search(/for\s*\(const \w+ of \['log', 'info', 'debug', 'warn', 'error', 'trace'\]\)|\['log', 'info', 'debug', 'warn', 'error', 'trace'\]/);
-    assert.ok(at > 0 && entry.length > 0, 'silenceConsole is not in the bundle');
+    assert.ok(at > 0, 'silenceConsole is not in the bundle');
   });
   test('the profile is not written to the log', () => assert.ok(!js.includes('[fetchProfileApi] Returning profile')));
 } catch (e) { failed++; console.log(`  FAIL  ${e.message}`); }

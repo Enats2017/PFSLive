@@ -5,6 +5,8 @@ const Module = require('module');
 const path = require('path');
 const fs = require('fs');
 const ts = require('typescript');
+// React Native always defines it; constants/config reads it at load.
+global.__DEV__ = false;
 
 // APP_SRC points the suite at another checkout, e.g. an older commit, to confirm
 // the tests FAIL without the fixes:  APP_SRC=/path/to/old/src npm run test:tracking
