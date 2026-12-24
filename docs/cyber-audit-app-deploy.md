@@ -75,7 +75,7 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 |---|---|
 | `npm run test:security-app` | `SECURITY APP TOTAL: 24 passed, 0 failed` |
 | `npm run test:security-secrets` | `SECRETS TOTAL: 0 failed` |
-| `npm run test:security-native` | `NATIVE CONFIG TOTAL: 8 tests, 0 failed` |
+| `npm run test:security-native` | `NATIVE CONFIG TOTAL: 11 tests, 0 failed` |
 | `npm run test:security-bundle` | `BUNDLE TOTAL: 0 failed` |
 | `adb logcat -s ReactNativeJS` while using the store app | no lines from Livio |
 | Android, App info, Permissions | no Microphone |
@@ -112,20 +112,29 @@ npm offers no safe fix for most of these: it proposes going BACK to Expo 52, Fir
 The code is ready and does nothing until `certs/certificate.pem` exists. Expo offers this only on its **Production and
 Enterprise plans**: check yours first at expo.dev, Billing. Without such a plan do not add the certificate.
 1. In the project folder, with a key folder OUTSIDE the project:
-   `npx expo-updates codesigning:generate --key-output-directory D:\livio-update-keys --certificate-output-directory certs --certificate-validity-duration-years 10 --certificate-common-name "Livio"`
+   `npx expo-updates codesigning:generate --key-output-directory D:/livio-update-keys --certificate-output-directory certs --certificate-validity-duration-years 10 --certificate-common-name "Livio"`
+   Check that `private-key.pem` is in `D:/livio-update-keys` and not somewhere in the project.
 2. Put `private-key.pem` in a password manager and one offline backup. Never in git, chat, e-mail or the Expo dashboard.
    If it is lost, phones with this build accept no more updates; only a new store version helps.
 3. Commit only `certs/certificate.pem` (public). `npm run test:security-secrets` fails if anything else is in it.
-4. Raise `version` in `app.config.js` and make a new store build: the certificate is part of the build.
-5. From then on: `eas update ... --private-key-path D:\livio-update-keys\private-key.pem`. For a fix to an OLDER,
-   unsigned store version, publish from that version's own code, without the certificate.
-6. Check once on a preview build: a signed update arrives; an update signed with another key is not applied.
+4. Raise `version` in `app.config.js`.
+5. **Try it before any store build.** Make a preview build and publish one update to the preview channel only:
+   `eas update --channel preview --environment preview --private-key-path D:/livio-update-keys/private-key.pem`
+   It must arrive on an iPhone and an Android phone. If it does not, remove the certificate again and stop here: a
+   store version with a certificate that does not work can never be fixed over the air.
+6. Only then make the store build. From then on every update to that version needs
+   `--channel production --environment production` and the same `--private-key-path`. For a fix to an OLDER, unsigned
+   store version, publish from that version's own code, without the certificate.
+
+Development builds stay unsigned, so `npm start` never needs the key.
 
 ## Required checks on GitHub (11.01, 11.02, steps for you)
 1. Open a pull request from `fix/cyber-audit-apps-v0.1` to `master` and wait until `tests` and `dependencies` are done.
 2. Settings, Branches, Add branch protection rule, name `master`.
 3. Turn on "Require a pull request before merging" and "Require status checks to pass before merging"; search and add
-   `tests` and `dependencies` (they can be found only after their first run). Turn on "Do not allow bypassing".
+   `tests` and `dependencies` (they can be found only after their first run). **Require approvals: off**, unless a
+   second person with write access reviews: nobody can approve their own pull request, so you could not merge any more.
+   Turn on "Do not allow bypassing". Pushing straight to `master` then no longer works, also not for you.
 4. Leave force pushes and deletions off, and save. On a private repository GitHub may ask for a paid plan.
 
 ## Known limits
