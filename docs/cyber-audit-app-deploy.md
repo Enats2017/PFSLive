@@ -45,9 +45,10 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 | 11.01, 11.05, 10.01, 10.02, 12.x | not in the code | GitHub settings, access, penetration test, AI policy: management evidence |
 
 ## Build steps (run by you)
-0. Once, on GitHub: Settings, Branches, `master`: require a pull request and the status checks `tests` and
-   `dependencies`. Without this a red run blocks nothing (controls 11.01, 11.02).
-1. Merge, then raise `version` in `app.config.js`.
+0. On the branch: raise `version` in `app.config.js`. Want signed updates in this release? Do "Signed updates" below
+   first, on the branch too: adding them later needs another version and store build.
+1. Open the pull request, let its checks run, then make them required (see "Required checks on GitHub"; without this a
+   red run blocks nothing, controls 11.01 and 11.02). Merge after the device test of step 4.
 2. In the Expo dashboard, environment `production`: `EXPO_PUBLIC_ENV` = `production` and an https `EXPO_PUBLIC_API_URL`.
    `EXPO_PUBLIC_API_TOKEN` and `EXPO_PUBLIC_IMAGE_URL` are no longer read and can go. An http or missing API URL gives
    a store build that cannot reach the server.
@@ -75,7 +76,7 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 |---|---|
 | `npm run test:security-app` | `SECURITY APP TOTAL: 24 passed, 0 failed` |
 | `npm run test:security-secrets` | `SECRETS TOTAL: 0 failed` |
-| `npm run test:security-native` | `NATIVE CONFIG TOTAL: 11 tests, 0 failed` |
+| `npm run test:security-native` | `NATIVE CONFIG TOTAL: 12 tests, 0 failed` |
 | `npm run test:security-bundle` | `BUNDLE TOTAL: 0 failed` |
 | `adb logcat -s ReactNativeJS` while using the store app | no lines from Livio |
 | Android, App info, Permissions | no Microphone |
@@ -117,13 +118,18 @@ Enterprise plans**: check yours first at expo.dev, Billing. Without such a plan 
 2. Put `private-key.pem` in a password manager and one offline backup. Never in git, chat, e-mail or the Expo dashboard.
    If it is lost, phones with this build accept no more updates; only a new store version helps.
 3. Commit only `certs/certificate.pem` (public). `npm run test:security-secrets` fails if anything else is in it.
-4. Raise `version` in `app.config.js`.
-5. **Try it before any store build.** Make a preview build and publish one update to the preview channel only:
-   `eas update --channel preview --environment preview --private-key-path D:/livio-update-keys/private-key.pem`
-   It must arrive on an iPhone and an Android phone. If it does not, remove the certificate again and stop here: a
-   store version with a certificate that does not work can never be fixed over the air.
+4. Raise `version` in `app.config.js`. In the Expo dashboard `EXPO_PUBLIC_ENV` must be `preview` in environment
+   `preview` and `production` in environment `production`: `eas update` reads it there, not from `eas.json`.
+5. **Try it before any store build**, on the preview channel only. Make a preview build, then:
+   a. `eas update --channel preview --environment preview` WITHOUT the key must stop with an error about the private
+      key. If it publishes, signing is not on: stop here and ask.
+   b. The same with `--private-key-path D:/livio-update-keys/private-key.pem` must publish and arrive on
+      an iPhone and an Android phone.
+   If a or b goes differently, remove the certificate again and stop: a store version with a certificate that does not
+   work can never be fixed over the air.
 6. Only then make the store build. From then on every update to that version needs
-   `--channel production --environment production` and the same `--private-key-path`. For a fix to an OLDER, unsigned
+   `--channel production --environment production` and the same `--private-key-path`. Check each time that it arrives
+   on a phone: an unsigned update is refused without any message. For a fix to an OLDER, unsigned
    store version, publish from that version's own code, without the certificate.
 
 Development builds stay unsigned, so `npm start` never needs the key.
