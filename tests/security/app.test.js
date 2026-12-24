@@ -1,0 +1,173 @@
+// Cyber audit, app side (2026-12-24).   node tests/security/app.test.js
+// Runs the REAL files (TypeScript transpiled in memory, native modules stubbed). Tests of what
+// ends up in a build live next to this file: native_config.test.js and bundle.test.js.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const ts = require('typescript');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r/g, '');
+const code = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+function load(file, stubs = {}, globals = {}) {
+  const js = ts.transpileModule(read(file), {
+    fileName: file,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019, esModuleInterop: true },
+  }).outputText;
+  const mod = { exports: {} };
+  const req = (id) => {
+    if (id in stubs) return stubs[id];
+    if (id.startsWith('.')) {
+      const base = path.posix.join(path.posix.dirname(file), id);
+      const hit = [base + '.ts', base + '.tsx'].find((p) => fs.existsSync(path.join(ROOT, p)));
+      if (hit) return load(hit, stubs, globals);
+    }
+    throw new Error(`unstubbed import ${id} in ${file}`);
+  };
+  const names = Object.keys(globals);
+  new Function('module', 'exports', 'require', ...names, js)(mod, mod.exports, req, ...names.map((n) => globals[n]));
+  return mod.exports;
+}
+
+const configWith = (env, dev = false) => load('src/constants/config.ts', {
+  'expo-application': { nativeApplicationVersion: '1.0.11' },
+  'expo-secure-store': {},
+  'react-native': { Platform: { OS: 'android' } },
+  '@react-native-async-storage/async-storage': { default: {} },
+  '../services/tokenService': { tokenService: { getToken: async () => null } },
+  '../services/deviceIdStore': {},
+}, { process: { env }, __DEV__: dev, console: { log() {}, warn() {}, error() {} } });
+
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+
+// ── API base URL / debug flag ───────────────────────────────────────────────
+test('config: a release bundle without EXPO_PUBLIC_API_URL never falls back to an http LAN host', () => {
+  const { API_CONFIG } = configWith({ EXPO_PUBLIC_ENV: 'production' });
+  assert.ok(!/^http:/i.test(API_CONFIG.BASE_URL), `BASE_URL is ${API_CONFIG.BASE_URL}`);
+});
+test('config: production refuses a cleartext API URL, development may use one', () => {
+  const url = 'http://10.0.0.5/shop/api';
+  assert.strictEqual(configWith({ EXPO_PUBLIC_ENV: 'production', EXPO_PUBLIC_API_URL: url }).API_CONFIG.BASE_URL, '');
+  assert.strictEqual(configWith({ EXPO_PUBLIC_ENV: 'development', EXPO_PUBLIC_API_URL: url }, true).API_CONFIG.BASE_URL, url);
+  const live = 'https://shop.example/api';
+  assert.strictEqual(configWith({ EXPO_PUBLIC_ENV: 'production', EXPO_PUBLIC_API_URL: live }).API_CONFIG.BASE_URL, live);
+});
+test('config: DEBUG is off when EXPO_PUBLIC_ENV is missing or unknown (fail closed)', () => {
+  for (const e of [undefined, '', 'prod', 'production']) {
+    assert.strictEqual(configWith({ EXPO_PUBLIC_ENV: e }).API_CONFIG.DEBUG, false, String(e));
+  }
+  assert.strictEqual(configWith({ EXPO_PUBLIC_ENV: 'development' }).API_CONFIG.DEBUG, true);
+  assert.strictEqual(configWith({ EXPO_PUBLIC_ENV: 'preview' }).API_CONFIG.DEBUG, true);
+});
+test('source: no static API token variable and no private-network host in the app source', () => {
+  const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(`${d}/${e.name}`) : /\.tsx?$/.test(e.name) && !/\.test\.ts$/.test(e.name) ? [`${d}/${e.name}`] : []);
+  const bad = [...walk('src'), 'App.tsx', 'index.ts'].filter((f) =>
+    /EXPO_PUBLIC_API_TOKEN|https?:\/\/(192\.168|10\.\d|172\.(1[6-9]|2\d|3[01])\.)/.test(code(f)));
+  assert.deepStrictEqual(bad, []);
+});
+
+// ── Release logging ─────────────────────────────────────────────────────────
+test('release: every console method is silent (Hermes store builds are not minified, so drop_console does not run)', () => {
+  const first = code('index.ts').match(/import\s+(?:[^'"]*from\s+)?['"]([^'"]+)['"]/)[1];
+  assert.strictEqual(first, './src/utils/silenceConsole', 'must be the first import of the entry file');
+  const run = (env, dev) => {
+    const seen = [];
+    const c = {};
+    for (const m of ['log', 'info', 'debug', 'warn', 'error', 'trace']) c[m] = () => seen.push(m);
+    load('src/utils/silenceConsole.ts', {}, { console: c, __DEV__: dev, process: { env: { EXPO_PUBLIC_ENV: env } } });
+    for (const m of Object.keys(c)) c[m]('x');
+    return seen.length;
+  };
+  assert.strictEqual(run('production', false), 0);
+  assert.strictEqual(run(undefined, false), 0, 'unknown environment fails closed');
+  assert.strictEqual(run('preview', false), 6, 'internal test builds keep their logs');
+  assert.strictEqual(run('production', true), 6, 'a dev bundle keeps its logs');
+});
+test('the profile and the Apple verify answer are never logged outside debug', () => {
+  assert.ok(!/JSON\.stringify\(profile/.test(code('src/services/profileServices.ts')), 'whole profile logged');
+  assert.ok(!/console\.log\([^\n]*JSON\.stringify\(response/.test(code('src/services/appleverifyservice.ts')), 'verify answer logged');
+});
+
+// ── Links ───────────────────────────────────────────────────────────────────
+const deepLink = () => load('src/utils/deepLink.ts', {
+  '../navigation/navigationRef': { navigationRef: { isReady: () => true } },
+  '../constants/config': { API_CONFIG: { DEBUG: false } },
+});
+test('GPX open: only a file the system handed over, never a URL from a web page', () => {
+  const { sharedGpxFromUrl } = deepLink();
+  assert.deepStrictEqual(sharedGpxFromUrl('file:///Inbox/my%20run.gpx'), { uri: 'file:///Inbox/my%20run.gpx', fileName: 'my run.gpx' });
+  for (const u of ['exp+livio://evil.example/x.gpx', 'eu.passionforsports.livio://x/y.gpx', 'https://evil.example/x.gpx',
+    'livio://event?event_name=a.gpx', 'file:///Inbox/run.pdf', '', undefined]) {
+    assert.strictEqual(sharedGpxFromUrl(u), null, String(u));
+  }
+  assert.strictEqual(sharedGpxFromUrl('file:///Inbox/50%.gpx').fileName, '50%.gpx', 'a bad escape must not throw');
+  assert.ok(/sharedGpxFromUrl\(url\)/.test(code('App.tsx')), 'App.tsx does not use it');
+});
+test('Android share: only content:// from another app (a file:// path could name our own private files)', () => {
+  const { isSharedContentUri } = deepLink();
+  assert.strictEqual(isSharedContentUri('content://com.whatsapp.provider.media/item/1'), true);
+  for (const u of ['file:///data/data/eu.passionforsports.livio/databases/RKStorage', 'https://evil.example/x.gpx',
+    'content://eu.passionforsports.livio.FileSystemFileProvider/x', 'content://0@EU.passionforsports.livio.provider/x', '', null]) {
+    assert.strictEqual(isSharedContentUri(u), false, String(u));
+  }
+  assert.ok(/isSharedContentUri\(result\.uri\)/.test(code('App.tsx')), 'App.tsx does not check the shared uri');
+  assert.ok(/uri\.scheme != "content"/.test(read('plugins/withGpxShareIntent.js')), 'MainActivity takes any scheme');
+});
+test('URLs from the API are opened only when they are what they should be', () => {
+  const { isWebUrl, isHttpsUrl, isStoreUrl } = load('src/utils/safeUrl.ts');
+  assert.ok(isStoreUrl('https://apps.apple.com/app/6778751874'));
+  assert.ok(isStoreUrl('https://play.google.com/store/apps/details?id=eu.passionforsports.livio'));
+  for (const u of ['http://play.google.com/store', 'https://play.google.com.evil.example/x', 'https://play.google.com@evil.example/x',
+    'https://evil.example/play.google.com', 'https://evil.example\\@play.google.com/', 'intent://x#Intent;end', 'javascript:alert(1)', '']) {
+    assert.strictEqual(isStoreUrl(u), false, u);
+  }
+  assert.ok(isHttpsUrl('https://my.liviolive.com/index.php?route=account/privacy_policy/deletion_request'));
+  assert.strictEqual(isHttpsUrl('http://my.liviolive.com/'), false);
+  assert.ok(isWebUrl('http://club.example/inscription?x=1') && isWebUrl('https://club.example'));
+  for (const u of ['tel:0900', 'file:///x', 'livio://event?product_app_id=1', 'intent://x', 'https://', ' ', null]) assert.strictEqual(isWebUrl(u), false, String(u));
+  assert.ok(/isStoreUrl\(/.test(code('src/services/versionService.ts')), 'openStore');
+  assert.ok(/isHttpsUrl\(/.test(code('src/screens/SettingScreen/UserTrackingSettings.tsx')), 'account deletion link');
+  assert.ok(/isWebUrl\(/.test(code('src/screens/EventDetails/DistanceTab.tsx')), 'register link');
+});
+test('a push without a valid race id opens nothing', () => {
+  const s = code('src/screens/HomeScreen.tsx');
+  const body = s.slice(s.indexOf('const navigateToResultDetails'), s.indexOf("if (trackingSource === 'gps')"));
+  assert.ok(/positiveInt\(String\(data\.race_id/.test(body), 'race_id from the push is not validated');
+});
+
+// ── Session on the raw-fetch call ───────────────────────────────────────────
+test('verify_tracking_password: a 401 ends the session like every other authenticated call', async () => {
+  const token = 'a'.repeat(64);
+  const seen = [];
+  const { followService } = load('src/services/followService.ts', {
+    '../constants/config': { API_CONFIG: { DEBUG: false, ENDPOINTS: {} }, getApiEndpoint: () => 'https://x/y' },
+    './tokenService': { tokenService: { getToken: async () => token } },
+    '../services/tokenService': { tokenService: { getToken: async () => token } },
+    './trackingGrantStore': { trackingGrantStore: { saveFromVerify: async () => {} } },
+    './sessionExpiry': { notifyUnauthorized: (t) => seen.push(t) },
+  }, { fetch: async () => ({ status: 401, ok: false, json: async () => ({ success: false, error: 'unauthorized' }) }), __DEV__: false });
+  await assert.rejects(followService.verifyTrackingPassword(7, 'x'), /unauthorized/);
+  assert.deepStrictEqual(seen, [token]);
+});
+
+// ── Purchases ───────────────────────────────────────────────────────────────
+test('sandbox_not_allowed is final: not retried, not shown as "payment received"', () => {
+  const { isTransientVerifyError } = load('src/hooks/iapPurchaseFlow.ts');
+  assert.strictEqual(isTransientVerifyError({ type: 'empty', code: 'sandbox_not_allowed' }), false);
+  const hook = code('src/hooks/useMembershipplans.ts');
+  assert.ok(/code === PURCHASE_SANDBOX_REFUSED \? PURCHASE_SANDBOX_REFUSED/.test(hook), 'the hook still answers "unconfirmed"');
+  assert.ok(/purchaseError === PURCHASE_SANDBOX_REFUSED\s*\? t\('membership:purchase\.errorBody'\)/.test(code('src/screens/ProfileScreen/MembershipPlansScreen.tsx')), 'raw code on screen');
+});
+
+(async () => {
+  let failed = 0;
+  for (const t of tests) {
+    try { await t.fn(); console.log(`  PASS  ${t.name}`); }
+    catch (e) { failed++; console.log(`  FAIL  ${t.name}\n        ${String(e.message).split('\n').slice(0, 4).join('\n        ')}`); }
+  }
+  console.log(`\nSECURITY APP TOTAL: ${tests.length - failed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();
