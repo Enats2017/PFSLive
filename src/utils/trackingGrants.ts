@@ -25,6 +25,10 @@ export type GrantMap = Record<string, StoredGrant>;
 // TrackingGrant::fromRequest reads at most 200 and valid() refuses > 400 chars.
 export const MAX_GRANTS = 200;
 export const MAX_GRANT_LENGTH = 400;
+// An expired grant opens nothing, but the server names the runner in
+// `tracking_locked` ("ask the password again") only to a phone that still sends
+// the old one, up to 30 days after its end (TrackingGrant::issuedFor).
+export const KEEP_EXPIRED_S = 30 * 86400;
 
 export const nowSeconds = (nowMs: number = Date.now()): number => Math.floor(nowMs / 1000);
 
@@ -38,20 +42,21 @@ function validGrant(g: any, now: number): StoredGrant | null {
   const grant = g.grant;
   const expires = Number(g.expires);
   if (grant === '' || grant.length > MAX_GRANT_LENGTH) return null;
-  if (!Number.isFinite(expires) || expires <= now) return null;
+  if (!Number.isFinite(expires) || expires + KEEP_EXPIRED_S <= now) return null;
   return { grant, expires: Math.floor(expires) };
 }
 
 /**
  * The grant in a verify_tracking_password `data`, or null when none came
- * (switch off, public runner) or it is malformed / already expired.
+ * (switch off, public runner) or it is malformed. Not judged by the phone's own
+ * clock, which can run ahead.
  */
 export function parseIssuedGrant(data: any, now: number = nowSeconds()): StoredGrant | null {
   if (!data || typeof data !== 'object') return null;
   return validGrant({ grant: data.grant, expires: data.grant_expires }, now);
 }
 
-/** Only well-formed, unexpired grants; the ones expiring last kept past MAX_GRANTS. */
+/** Only well-formed grants, up to KEEP_EXPIRED_S past their end; the ones expiring last kept past MAX_GRANTS. */
 export function pruneGrants(map: any, now: number = nowSeconds()): GrantMap {
   if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
   const kept: [string, StoredGrant][] = [];
@@ -71,6 +76,19 @@ export function withGrant(map: GrantMap, customerAppId: unknown, grant: StoredGr
   const id = validId(customerAppId);
   if (!id || !grant) return pruneGrants(map, now);
   return pruneGrants({ ...map, [id]: grant }, now);
+}
+
+/**
+ * The first runner of `tracking_locked` that was not answered yet, or null.
+ * Absent (switch off, older server) or malformed = nobody.
+ */
+export function nextLockedRunner(listed: unknown, answered: (id: number) => boolean): number | null {
+  if (!Array.isArray(listed)) return null;
+  for (const v of listed) {
+    const id = validId(v);
+    if (id && !answered(Number(id))) return Number(id);
+  }
+  return null;
 }
 
 /** The `tracking_grants` field for a live-map request, or null = leave it out. */

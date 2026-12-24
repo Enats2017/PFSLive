@@ -114,6 +114,8 @@ export interface LiveTrackingResponse {
         checkpoints: LiveTrackingCheckpoint[];
         race_result_status?: number;
         show_results?: number;
+        /** Private runners to ask the tracking password for again (only with LIVIO_TRACKING_GRANT on). */
+        tracking_locked?: number[];
         /**
          * Where the race is in its own window, computed server-side from the
          * per-distance race_date + start_time + end_time in the EVENT's
@@ -184,7 +186,7 @@ class LiveTrackingService {
             }
 
             // ✅ Private runners whose password this phone gave (cyber audit
-            // item 11): {"<customer_app_id>": "<grant>"}, unexpired only. None
+            // item 11): {"<customer_app_id>": "<grant>"}, see trackingGrants.ts. None
             // (always, while the server switch is off) = field left out, so the
             // request and its server cache key stay as before.
             const trackingGrants = await trackingGrantStore.requestField();

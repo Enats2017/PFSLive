@@ -27,6 +27,9 @@ interface Props {
     passwordError: string;
     onSubmit: (password: string) => void;
     onClose: () => void;
+    /** Live map: the runner is already followed, only the access ended. */
+    subtitle?: string;
+    submitLabel?: string;
 }
 
 export const TrackingPasswordModal: React.FC<Props> = ({
@@ -35,6 +38,8 @@ export const TrackingPasswordModal: React.FC<Props> = ({
     passwordError,
     onSubmit,
     onClose,
+    subtitle,
+    submitLabel,
 }) => {
     const { t } = useTranslation(['setting']);
     const insets = useSafeAreaInsets();
@@ -198,7 +203,7 @@ export const TrackingPasswordModal: React.FC<Props> = ({
                             {t('setting:passwordModal.title')}
                         </Text>
                         <Text style={commonStyles.subtitle}>
-                            {t('setting:passwordModal.subtitle')}
+                            {subtitle ?? t('setting:passwordModal.subtitle')}
                         </Text>
 
                         <View style={styles.divider} />
@@ -231,7 +236,7 @@ export const TrackingPasswordModal: React.FC<Props> = ({
                             {isVerifying
                                 ? <ActivityIndicator size="small" color={palette.surface} />
                                 : <Text style={commonStyles.primaryButtonText}>
-                                    {t('setting:passwordModal.submit')}
+                                    {submitLabel ?? t('setting:passwordModal.submit')}
                                   </Text>
                             }
                         </TouchableOpacity>

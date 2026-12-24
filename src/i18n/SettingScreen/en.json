@@ -40,6 +40,9 @@
     "title": "🔒 private profile",
     "subtitle": "This profile is password protected. Enter the password to follow.",
     "placeholder": "Enter access password",
-    "submit": "Verify & follow"
+    "submit": "Verify & follow",
+    "mapSubtitle": "Your access to {{name}} has ended. Enter the tracking password again to see their position.",
+    "mapSubtitleNoName": "Your access to a private runner has ended. Enter the tracking password again to see their position.",
+    "mapSubmit": "Verify"
   }
 }

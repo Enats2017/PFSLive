@@ -5,8 +5,8 @@ import { GrantMap, grantsRequestField, parseIssuedGrant, pruneGrants, withGrant 
  * ✅ Live-tracking grants per runner (cyber audit item 11), see
  * utils/trackingGrants.ts. Kept in AsyncStorage so a fan who typed a private
  * runner's password still sees that runner after an app restart, for as long
- * as the grant lives (12 h by default); expired ones are dropped on every read
- * and write. Dropped on unfollow (that runner), and all of them on logout and
+ * as the grant lives (12 h by default); an expired one opens nothing and is
+ * kept 30 days only so the server can say "ask again" (KEEP_EXPIRED_S). Dropped on unfollow (that runner), and all of them on logout and
  * on an account switch (tokenService); the server voids a grant when the runner
  * changes the password.
  *

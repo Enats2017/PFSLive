@@ -40,6 +40,9 @@
     "title": "🔒 Privéprofiel",
     "subtitle": "Dit profiel is beveiligd met een wachtwoord. Voer het wachtwoord in om te volgen.",
     "placeholder": "Voer toegangswachtwoord in",
-    "submit": "Verifiëren en volgen"
+    "submit": "Verifiëren en volgen",
+    "mapSubtitle": "Je toegang tot {{name}} is verlopen. Vul het trackingwachtwoord opnieuw in om de positie te zien.",
+    "mapSubtitleNoName": "Je toegang tot een privédeelnemer is verlopen. Vul het trackingwachtwoord opnieuw in om de positie te zien.",
+    "mapSubmit": "Verifiëren"
   }
 }

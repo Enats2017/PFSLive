@@ -35,6 +35,8 @@ import { tokenService } from '../services/tokenService';
 import * as Location from 'expo-location';
 import { isTracking } from '../services/gpsService';
 import { useDimensions } from '../hooks/useDimensions';
+import { useLockedRunner } from '../hooks/useLockedRunner';
+import { TrackingPasswordModal } from '../components/TrackingPasswordModal';
 import { analyticsService } from '../services/analyticsService';
 import { ANALYTICS_SCREENS, ANALYTICS_BUTTONS, ANALYTICS_PARAMS } from '../constants/analyticsScreens';
 
@@ -405,6 +407,11 @@ const LiveTrackingScreen: React.FC<LiveTrackingScreenProps> = ({ route, navigati
     // time, which would restart the 60 s countdown on each return to the screen.
     }, [hasLoadedInitialData.current, loading, selectedDistance, followsKey, refreshMs, isFocused]);
 
+    // Private runner whose access ended: ask the password, then refresh the map.
+    const lockedRunner = useLockedRunner(t, () => requestSeq.current, () => { void loadLiveTrackingData(true); });
+    const lockedParticipant = participants.find((p) => Number(p.customer_app_id) === lockedRunner.id);
+    const lockedName = lockedParticipant ? `${lockedParticipant.firstname ?? ''} ${lockedParticipant.lastname ?? ''}`.trim() : '';
+
     const loadLiveTrackingData = async (autoRefresh: boolean, overrideDistance?: DistanceOption | null) => {
         // Tag this request (utils/liveMapRequests): its answer is only applied
         // when it is still for the distance on screen and nothing newer is shown.
@@ -480,6 +487,7 @@ const LiveTrackingScreen: React.FC<LiveTrackingScreenProps> = ({ route, navigati
             );
             if (!isCurrent()) { dropStale(); return; }
             lastAppliedSeq.current = seq;
+            lockedRunner.offer(response.data.tracking_locked, seq);
 
             console.log('✅ Live tracking data received:', {
                 participants: response.data.participants.length,
@@ -1102,6 +1110,16 @@ const LiveTrackingScreen: React.FC<LiveTrackingScreenProps> = ({ route, navigati
                     />
                 )
             )}
+
+            <TrackingPasswordModal
+                visible={isFocused && lockedRunner.id !== null}
+                isVerifying={lockedRunner.isVerifying}
+                passwordError={lockedRunner.error}
+                onSubmit={lockedRunner.submit}
+                onClose={lockedRunner.close}
+                subtitle={lockedName ? t('setting:passwordModal.mapSubtitle', { name: lockedName }) : t('setting:passwordModal.mapSubtitleNoName')}
+                submitLabel={t('setting:passwordModal.mapSubmit')}
+            />
 
             {/* last child: above the header and the bottom bar */}
             {isLandscape && mapPopups}
