@@ -24,7 +24,7 @@ module.exports = ({ test }) => {
     const src = fs.readFileSync(path.join(ROOT, 'src/constants/config.ts'), 'utf8');
     // The server's pattern, from the paired larssie branch when it is here.
     const dir = process.env.LARSSIE_DIR || 'C:/xampp/htdocs/larssie';
-    const ref = process.env.LARSSIE_REF || 'origin/growth_api_v0.1';
+    const ref = process.env.LARSSIE_REF || 'origin/fix/cyber-audit-2-v0.1';
     let browser = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|g_[0-9a-f]+)$/;
     try {
       const php = execFileSync('git', ['-C', dir, 'show', `${ref}:api/FollowerGuard.php`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });

@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "Livio utilise votre position pour suivre votre progression en course en temps réel.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Livio a besoin de votre position en arrière-plan pour suivre votre course même lorsque l’application est réduite.",
+    "NSLocationAlwaysUsageDescription": "Livio a besoin d’un accès continu à votre position pour suivre votre course avec précision.",
+    "NSMotionUsageDescription": "Livio utilise les données de mouvement pendant le suivi de votre course pour améliorer la précision de la position et économiser la batterie.",
+    "NSCameraUsageDescription": "Livio utilise votre appareil photo pour prendre une photo de profil, par exemple pour définir ou modifier celle de votre profil d’athlète.",
+    "NSPhotoLibraryUsageDescription": "Livio accède à votre photothèque pour que vous puissiez choisir une photo de profil, par exemple pour votre profil d’athlète."
+  }
+}

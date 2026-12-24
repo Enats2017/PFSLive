@@ -63,7 +63,6 @@ export const fetchProfileApi = async (): Promise<Profile> => {
 
 const requestProfile = async (): Promise<Profile> => {
     const headers = await API_CONFIG.getHeaders();
-    console.log('🔵 [fetchProfileApi] Calling endpoint:', API_CONFIG.ENDPOINTS.Edit_profile)
 
     // ✅ account_not_found → session_expired. get_profile_api answers it (HTTP 400)
     //    when the token still verifies but the account row is gone or disabled.
@@ -85,14 +84,12 @@ const requestProfile = async (): Promise<Profile> => {
         throw err;
     }
     if (!response.success) {
-        console.log('🔴 [fetchProfileApi] success=false, error:', response.error)
+        if (API_CONFIG.DEBUG) console.log('🔴 [fetchProfileApi] success=false, error:', response.error)
         if (isDeletedAccountCode(response.error)) {
             throw new AppError('server', 'session_expired');
         }
         throw new Error(response.error || 'Failed to load profile.');
     }
 
-    const profile = response.data.profile
-    console.log('🟢 [fetchProfileApi] Returning profile:', JSON.stringify(profile, null, 2))
-    return profile;
+    return response.data.profile;   // never logged: name, e-mail, date of birth
 };

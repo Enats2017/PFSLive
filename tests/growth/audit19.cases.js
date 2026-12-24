@@ -120,7 +120,10 @@ module.exports = function register({ M, load, test, SRC }) {
     assert.strictEqual(positiveInt('42'), 42);
     const p = parseEventLink('livio://event?product_app_id=5&event_name=' + 'x'.repeat(300));
     assert.strictEqual(p.event_name.length, 120);
-    assert.ok(read('../App.tsx').includes("!/^livio:/i.test(url) && /\\.gpx(\\?|$)/i.test(url)"));
+    // Only file:// counts since the cyber audit (2026-12-24): tests/security/app.test.js
+    const { sharedGpxFromUrl } = load('utils/deepLink');
+    assert.strictEqual(sharedGpxFromUrl('livio://event?product_app_id=1&event_name=x.gpx'), null);
+    assert.ok(read('../App.tsx').includes('sharedGpxFromUrl(url)'));
   });
   test('guest settings never apply the server DEFAULT language (found:false)', () => {
     assert.ok(read('screens/SettingScreen/GuestTrackingSettings.tsx').includes('if (!found) return;'));

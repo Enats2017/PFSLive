@@ -109,7 +109,8 @@ test('GPX open: only a file the system handed over, never a URL from a web page'
 test('Android share: only content:// from another app (a file:// path could name our own private files)', () => {
   const { isSharedContentUri } = deepLink();
   assert.strictEqual(isSharedContentUri('content://com.whatsapp.provider.media/item/1'), true);
-  for (const u of ['file:///data/data/eu.passionforsports.livio/databases/RKStorage', 'https://evil.example/x.gpx',
+  assert.strictEqual(isSharedContentUri('content://eu.passionforsports.livio.SharingFileProvider/cache/Trail%20Route.gpx'), true, 'a route downloaded in Livio');
+  for (const u of ['content://eu.passionforsports.livio.SharingFileProvider/x/..%2f..%2fdatabases/RKStorage.gpx', 'file:///data/data/eu.passionforsports.livio/databases/RKStorage', 'https://evil.example/x.gpx',
     'content://eu.passionforsports.livio.FileSystemFileProvider/x', 'content://0@EU.passionforsports.livio.provider/x', '', null]) {
     assert.strictEqual(isSharedContentUri(u), false, String(u));
   }

@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "Livio gebruikt je locatie om je voortgang tijdens de race live te volgen.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Livio heeft je locatie ook op de achtergrond nodig om je race te volgen wanneer de app geminimaliseerd is.",
+    "NSLocationAlwaysUsageDescription": "Livio heeft doorlopend toegang tot je locatie nodig om je race nauwkeurig te volgen.",
+    "NSMotionUsageDescription": "Livio gebruikt bewegingsgegevens tijdens het volgen van je race om de locatie nauwkeuriger te maken en de batterij te sparen.",
+    "NSCameraUsageDescription": "Livio gebruikt je camera om een profielfoto te maken, bijvoorbeeld om de foto van je atletenprofiel in te stellen of te wijzigen.",
+    "NSPhotoLibraryUsageDescription": "Livio opent je fotobibliotheek zodat je een profielfoto kunt kiezen, bijvoorbeeld voor je atletenprofiel."
+  }
+}

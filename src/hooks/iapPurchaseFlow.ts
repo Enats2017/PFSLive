@@ -253,12 +253,14 @@ const PERMANENT_VERIFY_CODES = new Set([
   'bundle_mismatch',
   'unknown_product',
   'subscription_linked_to_other_account',
+  // A Sandbox purchase by an account not on the server's tester list (cyber audit item 20)
+  'sandbox_not_allowed',
 ]);
 
 /**
  * ✅ true when retrying the verify call can succeed (audit #2): no response,
  * a timeout, a 5xx, an expired session, a rate limit, or Apple's lookup
- * failing on our server. The four codes above are final.
+ * failing on our server. The codes above are final.
  */
 export function isTransientVerifyError(err: unknown): boolean {
   const e = (err ?? {}) as VerifyErrorLike;

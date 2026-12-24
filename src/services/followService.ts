@@ -3,6 +3,7 @@
 import { API_CONFIG, getApiEndpoint } from "../constants/config";
 import { tokenService } from "./tokenService";
 import { trackingGrantStore } from "./trackingGrantStore";
+import { notifyUnauthorized } from "./sessionExpiry";
 
 interface VerifyPasswordResponse {
   success: boolean;
@@ -42,6 +43,9 @@ class FollowService {
           }),
         },
       );
+
+      // fetch, not apiClient: report the 401 here (cyber audit item 13).
+      if (response.status === 401) notifyUnauthorized(token);
 
       let json: VerifyPasswordResponse | null = null;
 

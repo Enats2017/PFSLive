@@ -19,7 +19,7 @@ import { versionService } from './src/services/versionService';
 import { UpdateRequiredModal } from './src/components/UpdateRequiredModal';
 import { analyticsService } from './src/services/analyticsService';
 import { raceReadyService } from './src/services/raceReadyService';
-import { parseQuery, parseEventLink, positiveInt, whenNavigatorReady, isRepeatLink } from './src/utils/deepLink';
+import { parseQuery, parseEventLink, positiveInt, whenNavigatorReady, isRepeatLink, sharedGpxFromUrl, isSharedContentUri } from './src/utils/deepLink';
 import { useFonts } from 'expo-font';
 import { Poppins_500Medium, Poppins_600SemiBold } from '@expo-google-fonts/poppins';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
@@ -164,9 +164,9 @@ export default function App() {
       // so restrict this to iOS to avoid double-firing navigation.
       // A shared FILE only — never one of our own livio:// links that merely
       // ends in ".gpx" (e.g. an event_name), which went to PersonalEvent.
-      if (Platform.OS === 'ios' && url && !/^livio:/i.test(url) && /\.gpx(\?|$)/i.test(url)) {
-        const fileName = decodeURIComponent(url.split('/').pop()?.split('?')[0] ?? 'shared.gpx');
-        navigateToPersonalEvent(url, fileName);
+      const sharedGpx = Platform.OS === 'ios' ? sharedGpxFromUrl(url) : null;
+      if (sharedGpx) {
+        navigateToPersonalEvent(sharedGpx.uri, sharedGpx.fileName);
         return;
       }
       
@@ -251,7 +251,7 @@ export default function App() {
     const checkGpxIntent = async () => {
       try {
         const result = await NativeModules.GpxShare?.getIntent?.();
-        if (!result) return;
+        if (!result || !isSharedContentUri(result.uri)) return;
         navigateToPersonalEvent(result.uri, result.fileName);
       } catch (err) {
         if (API_CONFIG.DEBUG) console.log('❌ GpxShare.getIntent error:', err);

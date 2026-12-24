@@ -554,7 +554,7 @@ test('#2 verify call waits longer than the 15 s default and the user\'s purchase
 });
 
 test('#2 a failed verify shows our "charged, do not buy again" copy, not the raw code', () => {
-  assert.ok(/setPurchaseError\(code === PURCHASE_OTHER_ACCOUNT \? PURCHASE_OTHER_ACCOUNT : PURCHASE_UNCONFIRMED\)/.test(code));
+  assert.ok(/setPurchaseError\(\s*code === PURCHASE_OTHER_ACCOUNT \? PURCHASE_OTHER_ACCOUNT\s*: code === PURCHASE_SANDBOX_REFUSED \? PURCHASE_SANDBOX_REFUSED\s*: PURCHASE_UNCONFIRMED,?\s*\)/.test(code));
   assert.ok(/purchaseError === PURCHASE_UNCONFIRMED\s*\?\s*t\('membership:purchase\.unconfirmedBody'\)/.test(screenCode));
   assert.ok(/unconfirmedPayment && \(/.test(screenCode), 'unconfirmed banner');
 });

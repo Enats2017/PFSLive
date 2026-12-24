@@ -4,6 +4,7 @@ import { Platform, Linking } from 'react-native';
 import Constants from 'expo-constants';
 import { getCurrentLanguageId } from '../i18n';
 import * as Application from 'expo-application';
+import { isStoreUrl } from '../utils/safeUrl';
 
 /**
  * Version data returned from API
@@ -201,9 +202,10 @@ export const versionService = {
   async openStore(updateUrl: string): Promise<boolean> {
     try {
       // ✅ IMPROVED: Better validation
-      if (!updateUrl?.trim()) {
+      // Only a store page, whatever the server answers (safeUrl.ts).
+      if (!isStoreUrl(updateUrl)) {
         if (API_CONFIG.DEBUG) {
-          console.error('❌ No update URL provided');
+          console.error('❌ No valid store URL provided');
         }
         return false;
       }

@@ -18,7 +18,7 @@ import { AppHeader } from '../../components/common/AppHeader';
 import { useLandscapeSidePadding, useSafeAreaEdges } from '../../hooks/useLandscapeSidePadding';
 import { Button } from '../../components/ui';
 import { membershipPlansStyle as styles, COLORS } from '../../styles/membershipPlans.styles';
-import { useMembershipPlans, PlanId, PLAN_IDS, PURCHASE_UNCONFIRMED, PURCHASE_OTHER_ACCOUNT, PURCHASE_CREDITED_OTHER } from '../../hooks/useMembershipplans';
+import { useMembershipPlans, PlanId, PLAN_IDS, PURCHASE_UNCONFIRMED, PURCHASE_OTHER_ACCOUNT, PURCHASE_CREDITED_OTHER, PURCHASE_SANDBOX_REFUSED } from '../../hooks/useMembershipplans';
 import { activationBuyBlock } from '../../hooks/iapPurchaseFlow';
 import MembershipPlanModel, { ModalActionType } from '../../components/MembershipPlanModel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -773,7 +773,9 @@ const MembershipPlansScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
                             ? t('membership:purchase.otherAccountBody')
                             : purchaseError === PURCHASE_CREDITED_OTHER
                                 ? t('membership:purchase.creditedOtherBody')
-                                : purchaseError
+                                : purchaseError === PURCHASE_SANDBOX_REFUSED
+                                    ? t('membership:purchase.errorBody')
+                                    : purchaseError
                 }
                 onClose={resetPurchase}
             />

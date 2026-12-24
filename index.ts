@@ -1,3 +1,4 @@
+import './src/utils/silenceConsole';   // first: nothing may log in a store build
 import 'react-native-gesture-handler';
 import { registerRootComponent } from 'expo';
 import BackgroundGeolocation from 'react-native-background-geolocation';

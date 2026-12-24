@@ -11,16 +11,20 @@ const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'livio-bundle-'));
 const out = path.join(dir, 'index.android.bundle');
+// ✅ Its OWN Metro cache (Metro keeps it under the temp dir). Metro's cache key does not hold the EXPO_PUBLIC_*
+// values, so sharing the cache could put these canaries into a real `eas update`. Kept between runs: the values are fixed.
+const CACHE = path.join(os.tmpdir(), 'livio-bundle-test-cache');
+fs.mkdirSync(CACHE, { recursive: true });
 const SECRET_VARS = ['EXPO_PUBLIC_API_TOKEN', 'RNMAPBOX_MAPS_DOWNLOAD_TOKEN', 'TRANSISTOR_LICENSE_KEY', 'TSLOCATIONMANAGER_LICENSE'];
 const canary = (n) => `CANARY_${n}_9f3a`;
 const env = { ...process.env, EXPO_NO_DOTENV: '1', EXPO_NO_TELEMETRY: '1', NODE_ENV: 'production', EXPO_PUBLIC_ENV: 'production',
-  EXPO_PUBLIC_API_URL: 'https://canary-api.example/api' };
+  EXPO_PUBLIC_API_URL: 'https://canary-api.example/api', TEMP: CACHE, TMP: CACHE, TMPDIR: CACHE };
 for (const n of SECRET_VARS) env[n] = canary(n);
 
 let failed = 0;
 const test = (name, fn) => {
   try { fn(); console.log(`  PASS  ${name}`); }
-  catch (e) { failed++; console.log(`  FAIL  ${name}\n        ${String(e.message).split('\n').slice(0, 3).join('\n        ')}`); }
+  catch (e) { failed++; console.log(`  FAIL  ${name}\n        ${String(e.message).split('\n').slice(0, 8).join('\n        ')}`); }
 };
 try {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'node_modules/expo/bin/cli'), 'export:embed', '--platform', 'android', '--dev', 'false',
@@ -37,8 +41,9 @@ try {
     assert.deepStrictEqual(Object.keys(shapes).filter((k) => shapes[k].test(js)), []);
   });
   test('no private-network host', () => {
-    const hits = js.match(/https?:\/\/(192\.168|10\.\d+|172\.(1[6-9]|2\d|3[01]))\.\d+/g) || [];
-    assert.strictEqual(hits.length, 0, `${hits.length} hit(s)`);
+    const code = js.split('\n').filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l)).join('\n');   // library doc comments are kept unminified
+    const hits = code.match(/https?:\/\/(192\.168|10\.\d+|172\.(1[6-9]|2\d|3[01]))\.\d+/g) || [];
+    assert.deepStrictEqual([...new Set(hits)], []);
   });
   test('the console is silenced before any other app module runs', () => {
     const entry = js.slice(js.lastIndexOf('__d(', js.indexOf('registerHeadlessTask(headlessTask')));

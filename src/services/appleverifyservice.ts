@@ -39,7 +39,6 @@ export const appleVerifyService = {
                 { transaction_id: transactionId },
                 { headers, timeout: VERIFY_TIMEOUT_MS }
             );
-            console.log('🔍 Verify raw response:', JSON.stringify(response, null, 2));
 
             if (response.success && response.data) {
                 if (API_CONFIG.DEBUG) {

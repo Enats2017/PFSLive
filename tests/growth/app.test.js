@@ -491,7 +491,7 @@ const posts = (suffix) => M.api.posted.filter((p) => p.url.endsWith(suffix));
   test('server endpoints the app calls exist in larssie/api on the paired branch (if checked out)', () => {
     const { execFileSync } = require('child_process');
     const dir = process.env.LARSSIE_DIR || 'C:/xampp/htdocs/larssie';
-    const ref = process.env.LARSSIE_REF || 'origin/growth_api_v0.1';
+    const ref = process.env.LARSSIE_REF || 'origin/fix/cyber-audit-2-v0.1';
     const has = (spec) => { try { execFileSync('git', ['-C', dir, 'cat-file', '-e', spec], { stdio: 'ignore' }); return true; } catch { return false; } };
     if (!fs.existsSync(dir) || !has(ref)) return;          // larssie (or that branch) not here
     const eps = [...new Set((read('constants/config.ts').match(/["'`]\/[A-Za-z0-9_\/:]+\.php["'`]/g) || [])

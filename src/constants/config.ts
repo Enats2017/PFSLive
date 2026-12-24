@@ -8,6 +8,7 @@ import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { tokenService } from "../services/tokenService";
+import { isTestBuild, resolveBaseUrl } from "./buildEnv";
 import { readStoredDeviceIdFrom, resolveUnstoredDeviceId, StoredRead } from "../services/deviceIdStore";
 
 const DEVICE_ID_KEY = 'secure_device_id';
@@ -131,40 +132,19 @@ export const getDeviceId = async (): Promise<string> => {
   return id;
 };
 
+// ✅ Inlined by babel, so these must stay literal process.env.EXPO_PUBLIC_* reads.
+// A dev bundle (__DEV__) is never a store build, whatever its .env says.
+const BUILD_ENV = __DEV__ ? 'development' : process.env.EXPO_PUBLIC_ENV;
+
 const getApiUrl = (): string => {
-  const envUrl = process.env.EXPO_PUBLIC_API_URL;
-
-  if (envUrl) {
-    console.log("✅ Using API URL from .env:", envUrl);
-    return envUrl;
-  }
-
-  console.warn("⚠️ EXPO_PUBLIC_API_URL not found in .env, using fallback");
-  return "http://192.168.1.209/larssie/api";
+  const url = resolveBaseUrl(process.env.EXPO_PUBLIC_API_URL, BUILD_ENV);
+  if (!url) console.warn("⚠️ EXPO_PUBLIC_API_URL is missing or not allowed in this build");
+  return url;
 };
-
- export const getImageBaseUrl = (): string => {
-  const envUrl = process.env.EXPO_PUBLIC_IMAGE_URL;
-
-  if (envUrl) {
-    return envUrl;
-  }
-
-  return "http://192.168.0.199/larssie";
-};
-
-
-
-// Hardcoded fallback token (used until login is integrated)
-const FALLBACK_TOKEN = "";
 
 // API Configuration
 export const API_CONFIG = {
   BASE_URL: getApiUrl(),
-
-  get TOKEN() {
-    return process.env.EXPO_PUBLIC_API_TOKEN || FALLBACK_TOKEN;
-  },
 
   ENDPOINTS: {
     // Auth
@@ -243,7 +223,8 @@ export const API_CONFIG = {
   USE_MOCK_DATA: false,
 
   // ✅ Debug flag for development
-  DEBUG: process.env.EXPO_PUBLIC_ENV !== 'production', // true in development, false in production
+  // Only in our own test builds; a missing EXPO_PUBLIC_ENV counts as production.
+  DEBUG: isTestBuild(BUILD_ENV),
 
   /**
    * Get request headers with current auth token
@@ -270,16 +251,6 @@ export const API_CONFIG = {
     };
   },
 
-  /**
-   * Get request headers synchronously
-   */
-  getHeadersSync(): Record<string, string> {
-    const token = process.env.EXPO_PUBLIC_API_TOKEN || FALLBACK_TOKEN;
-    return {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    };
-  },
 };
 
 // App Configuration
@@ -326,30 +297,4 @@ export const buildApiUrl = (
   return getApiEndpoint(url);
 };
 
-/**
- * Detect environment and provide appropriate localhost URL
- * 
- */
-export const getLocalApiUrl = (): string => {
-  const Platform = require("react-native").Platform;
-
-  if (Platform.OS === "android" && __DEV__) {
-    return "http://192.168.1.209/larssie/api";
-  }
-
-  if (Platform.OS === "ios" && __DEV__) {
-    return "http://192.168.1.209/larssie/api";
-  }
-
-  return getApiUrl();
-};
-
-export const getImageUrl = (url?: string | null): string | null => {
-  if (!url) return null;
-
-  const baseUrl = process.env.EXPO_PUBLIC_IMAGE_URL;
-
-  // Replace localhost with your actual IP
-  return url;
-  // return url.replace("http://localhost/larssie", baseUrl!);
-};
+export const getImageUrl = (url?: string | null): string | null => url || null;

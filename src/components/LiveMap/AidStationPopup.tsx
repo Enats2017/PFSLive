@@ -65,7 +65,7 @@ export const AidStationPopup: React.FC<AidStationPopupProps> = ({
     const openDirections = async () => {
         const lat = station.lat;
         const lon = station.lon;
-        const appleMapsUrl = `http://maps.apple.com/?daddr=${lat},${lon}&dirflg=d`;
+        const appleMapsUrl = `https://maps.apple.com/?daddr=${lat},${lon}&dirflg=d`;
         const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving`;
 
         if (Platform.OS === 'ios') {

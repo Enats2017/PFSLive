@@ -23,6 +23,7 @@ import { useLandscapeSidePadding, useModalSideInsets } from '../../hooks/useLand
 import { fieldScrollY } from '../../utils/screenFit';
 import { languageUpdateSettings, afterSheetDismissed, SavedVisibility } from './visibilitySettings';
 import ErrorScreen from '../../components/ErrorScreen';
+import { isHttpsUrl } from '../../utils/safeUrl';
 
 type Visibility = 'public' | 'private';
 
@@ -282,7 +283,7 @@ export const UserTrackingSettings: React.FC = () => {
     const handleOpenDeletion = async () => {
         if (!deletionUrl) return;
         try {
-            const ok = await Linking.canOpenURL(deletionUrl);
+            const ok = isHttpsUrl(deletionUrl) && await Linking.canOpenURL(deletionUrl);
             if (ok) await Linking.openURL(deletionUrl);
             else toastError(t('setting:liveTrackingSettings.deleteAccountError'));
         } catch {

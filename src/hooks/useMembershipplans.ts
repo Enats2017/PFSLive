@@ -70,6 +70,8 @@ export type RestoreResult =
 // which is what bought the second activation.
 export const PURCHASE_UNCONFIRMED = "purchase_unconfirmed";
 export const PURCHASE_OTHER_ACCOUNT = "subscription_linked_to_other_account";
+// A Sandbox purchase the server refuses: no money was taken, nothing to wait for.
+export const PURCHASE_SANDBOX_REFUSED = "sandbox_not_allowed";
 // The server credited the account the purchase was made FOR, not this one (PN7).
 export const PURCHASE_CREDITED_OTHER = "credited_other_account";
 
@@ -540,7 +542,11 @@ export function useMembershipPlans(): UseMembershipPlansResult {
           }
           if (userInitiated) {
             // Never the raw code, never "try again": Apple has charged.
-            setPurchaseError(code === PURCHASE_OTHER_ACCOUNT ? PURCHASE_OTHER_ACCOUNT : PURCHASE_UNCONFIRMED);
+            setPurchaseError(
+              code === PURCHASE_OTHER_ACCOUNT ? PURCHASE_OTHER_ACCOUNT
+                : code === PURCHASE_SANDBOX_REFUSED ? PURCHASE_SANDBOX_REFUSED
+                  : PURCHASE_UNCONFIRMED,
+            );
           }
         }
         return flow;

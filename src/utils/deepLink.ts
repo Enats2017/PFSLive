@@ -43,6 +43,33 @@ export function parseEventLink(url: string): { product_app_id: number; event_nam
   return { product_app_id, event_name: (p.event_name ?? '').slice(0, 120), preselect_pov_id: positiveInt(p.pov) };
 }
 
+/**
+ * ✅ iOS "open with": the system hands over a file:// URL. Only that - any web
+ * page can open exp+livio://…/x.gpx or eu.passionforsports.livio://…/x.gpx, and
+ * those used to land on the import form with the page's own address (cyber
+ * audit 2026-12-24). Null = not a shared GPX file.
+ */
+export function sharedGpxFromUrl(url: string | null | undefined): { uri: string; fileName: string } | null {
+  if (!url || !/^file:\/\//i.test(url) || !/\.gpx(\?|$)/i.test(url)) return null;
+  const last = url.split('/').pop()?.split('?')[0] || 'shared.gpx';
+  let fileName = last;
+  try { fileName = decodeURIComponent(last); } catch { /* bad escape: keep it raw */ }
+  return { uri: url, fileName };
+}
+
+/**
+ * ✅ Android share / view: only a content:// URI. With file:// or one of our own
+ * providers another app could make Livio read Livio's private files; from our
+ * own provider only a .gpx passes (a route downloaded here, shared to Livio).
+ */
+export function isSharedContentUri(uri: string | null | undefined): boolean {
+  const m = /^content:\/\/([^/?#]+)([^?#]*)/i.exec(uri ?? '');
+  if (!m) return false;
+  const authority = m[1].slice(m[1].lastIndexOf('@') + 1).toLowerCase();   // "0@authority" = user 0
+  if (!authority.startsWith('eu.passionforsports.livio')) return true;
+  return /\.gpx$/i.test(m[2]) && !/\.\.|%2e|%2f|%5c/i.test(m[2]);
+}
+
 let lastLink: { url: string; at: number } | null = null;
 
 /** True when the same URL was already handled within the last `windowMs`. */

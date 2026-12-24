@@ -74,6 +74,7 @@ import { formatClockTime, formatEventDate } from '../utils/timeFormat';
 import { ANALYTICS_SCREENS, ANALYTICS_BUTTONS } from '../constants/analyticsScreens';
 import { MODAL_ORIENTATIONS } from '../constants/modalOrientations';
 import { formatElapsed, formatSessionKm } from '../utils/sessionDisplay';
+import { positiveInt } from '../utils/deepLink';
 
 interface StandardApiResponse<T = any> {
   success: boolean;
@@ -387,6 +388,8 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   // ==================== NOTIFICATION HELPERS ====================
 
   const navigateToResultDetails = useCallback((data: NotificationData) => {
+    // Whoever knows a push token can send to it: no valid race, no navigation.
+    if (positiveInt(String(data.race_id ?? '')) === null) return;
     // Route on where the notification's DATA came from, not on the event type.
     //   tracking_source 'rr'  → RaceResult timing exists → ResultDetails
     //   tracking_source 'gps' → GPS-tracked (custom event, OR partner event with

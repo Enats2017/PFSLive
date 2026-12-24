@@ -59,7 +59,8 @@ const withGpxMainActivity = (config) => {
       Intent.ACTION_VIEW -> intent.data
       else -> null
     }
-    if (uri == null) return
+    // ✅ Another app picks this uri: a file:// path could name our own private files.
+    if (uri == null || uri.scheme != "content") return
 
     val name = resolveFileName(uri)            // content:// providers report the real name
     val type = intent.type ?: ""

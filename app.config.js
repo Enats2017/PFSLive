@@ -1,9 +1,16 @@
+const purposeTexts = require('./locales/en.json').ios;
+
 export default ({ config }) => {
   const mapboxDownloadToken = process.env.RNMAPBOX_MAPS_DOWNLOAD_TOKEN;
 
   if (!mapboxDownloadToken) {
     console.warn('⚠️ RNMAPBOX_MAPS_DOWNLOAD_TOKEN not found in .env file!');
   }
+
+  // ✅ FAIL CLOSED (cyber audit 2026-12-24): http, ATS exceptions and the APNs
+  // sandbox only for our own internal builds. A missing or misspelled
+  // EXPO_PUBLIC_ENV is a production build (same rule: src/constants/buildEnv.ts).
+  const isTestBuild = ["development", "preview"].includes(process.env.EXPO_PUBLIC_ENV);
 
   return {
     ...config,
@@ -14,6 +21,8 @@ export default ({ config }) => {
     orientation: "default",
     icon: "./assets/icon.png",
     userInterfaceStyle: "light",
+    // ✅ iOS permission texts per language (en is also the default in infoPlist)
+    locales: { en: "./locales/en.json", nl: "./locales/nl.json", fr: "./locales/fr.json" },
     newArchEnabled: true,
 
     splash: {
@@ -31,12 +40,7 @@ export default ({ config }) => {
       googleServicesFile: process.env.GOOGLE_SERVICES_PLIST ?? "./GoogleService-Info.plist",
       buildNumber: "1",
       infoPlist: {
-        NSLocationWhenInUseUsageDescription: "Livio uses your location to track your race progress in real-time.",
-        NSLocationAlwaysAndWhenInUseUsageDescription: "Livio needs background location access to track your race even when the app is minimized.",
-        NSLocationAlwaysUsageDescription: "Livio requires continuous location access to provide accurate race tracking.",
-        NSMotionUsageDescription: "Livio uses motion data during active race tracking to improve location accuracy and optimize battery usage.",
-        NSCameraUsageDescription: "Livio uses your camera to take a profile photo, for example to set or update your athlete profile picture.",
-        NSPhotoLibraryUsageDescription: "Livio accesses your photo library so you can select a profile picture, for example to personalize your athlete profile.",
+        ...purposeTexts,
         UIBackgroundModes: ["remote-notification", "location", "fetch", "processing"],
         BGTaskSchedulerPermittedIdentifiers: ["com.transistorsoft.fetch"],
         TSLocationManagerLicense: process.env.TSLOCATIONMANAGER_LICENSE ?? "",
@@ -44,11 +48,10 @@ export default ({ config }) => {
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS: false,
         GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false,
         ITSAppUsesNonExemptEncryption: false,
-        ...(process.env.EXPO_PUBLIC_ENV !== "production" && {
-          NSAppTransportSecurity: {
-            NSAllowsArbitraryLoads: true
-          }
-        }),
+        // ✅ Always written, so no template or plugin default decides it.
+        NSAppTransportSecurity: {
+          NSAllowsArbitraryLoads: isTestBuild
+        },
         // ✅ Register GPX file type handler for iOS share extension
         CFBundleDocumentTypes: [
           {
@@ -74,9 +77,7 @@ export default ({ config }) => {
         ]
       },
       entitlements: {
-        "aps-environment": process.env.EXPO_PUBLIC_ENV === "production"
-          ? "production"
-          : "development"
+        "aps-environment": isTestBuild ? "development" : "production"
       }
     },
 
@@ -101,7 +102,10 @@ export default ({ config }) => {
         "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
       ],
       blockedPermissions: [
-          "com.google.android.gms.permission.AD_ID"   // ✅ ADD — blocks Firebase ad ID
+          "com.google.android.gms.permission.AD_ID",   // ✅ ADD — blocks Firebase ad ID
+          // ✅ Added by libraries / the template, used by nothing (cyber audit 2026-12-24)
+          "android.permission.RECORD_AUDIO",
+          "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       // ✅ GPX intent filters — withGpxShareIntent plugin handles native wiring
       intentFilters: [
@@ -149,7 +153,7 @@ export default ({ config }) => {
             useFrameworks: "static"      // ← ADD: required by Firebase (and compatible with Mapbox)
           },
           android: {
-            usesCleartextTraffic: process.env.EXPO_PUBLIC_ENV !== "production",  // ⚠️ Remove before production
+            usesCleartextTraffic: isTestBuild,
             enableProguardInReleaseBuilds: true,
             enableShrinkResourcesInReleaseBuilds: true,
             enableSeparateBuildPerCPUArchitecture: true,
@@ -167,9 +171,11 @@ export default ({ config }) => {
       [
         "expo-location",
         {
-          locationAlwaysAndWhenInUsePermission: "Allow Livio to use your location to track your race progress.",
-          locationAlwaysPermission: "Allow Livio to use your location even when the app is in the background.",
-          locationWhenInUsePermission: "Allow Livio to use your location to track your race progress.",
+          // ✅ The plugin's texts win over ios.infoPlist, so they are the same ones
+          // (the generic "Allow Livio to..." replaced our purpose texts until 2026-12-24).
+          locationAlwaysAndWhenInUsePermission: purposeTexts.NSLocationAlwaysAndWhenInUseUsageDescription,
+          locationAlwaysPermission: purposeTexts.NSLocationAlwaysUsageDescription,
+          locationWhenInUsePermission: purposeTexts.NSLocationWhenInUseUsageDescription,
           // ✅ These generate the correct AndroidManifest.xml entries for background
           // location and foreground service. Raw permissions array alone is not enough —
           // expo-location plugin wires additional service declarations in the manifest.
@@ -191,7 +197,15 @@ export default ({ config }) => {
       ],
       "expo-font",
       "expo-localization",
-      "expo-secure-store",
+      ["expo-secure-store", { faceIDPermission: false }],   // no biometric prompt is used
+      [
+        "expo-image-picker",
+        {
+          cameraPermission: purposeTexts.NSCameraUsageDescription,
+          photosPermission: purposeTexts.NSPhotoLibraryUsageDescription,
+          microphonePermission: false,   // photos only, never video
+        }
+      ],
       "expo-iap",
       "@react-native-community/datetimepicker",
       [
