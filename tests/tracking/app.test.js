@@ -1418,8 +1418,11 @@ const L = () => load('services/locationService').locationService;
     M.store.set(PARAMS, JSON.stringify({ participantId: '1601', eventId: '100040', intervalSeconds: 30, raceStartTime: null, manualStart: 1 }));
     M.store.set('@PFSLive:sessionStartedAt', String(M.clock - 72 * HOUR));
     const g = load('services/gpsService'); await settle();
+    // the log goes last: on a busy computer that takes longer than one settle (real time, at most 2 s)
+    const left = async () => (await g.getFullTrackingLog()).some((e) => /^Cold boot/.test(e.msg));
+    for (let i = 0; i < 50 && (M.store.has(PARAMS) || await left()); i++) await settle();
     assert.ok(!M.store.has(PARAMS));
-    assert.ok(!(await g.getFullTrackingLog()).some((e) => /^Cold boot/.test(e.msg)), 'its log goes with it (08.03)');
+    await settle(); assert.ok(!(await left()), 'its log goes with it (08.03)');
   });
   test('cold boot: manual-start session started 2h ago (no gun) → resumed (control)', async () => {
     M.store.set(PARAMS, JSON.stringify({ participantId: '1601', eventId: '100040', intervalSeconds: 30, raceStartTime: null, manualStart: 1 }));
