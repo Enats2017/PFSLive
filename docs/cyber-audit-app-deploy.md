@@ -9,7 +9,9 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
    `runtimeVersion` follows it: an `eas update` from this branch would reach those phones with JavaScript that does
    not match their native code. Raise `version` in `app.config.js` first.
 2. **The shop goes first.** Log out on the server, the current-password check and the purchase refusal
-   (`sandbox_not_allowed`) live on the shop branch `fix/cyber-audit-2-v0.1`. The app also works with the old shop.
+   (`sandbox_not_allowed`) live on the shop branch `fix/cyber-audit-2-v0.1`; `tracking_locked` and
+   `LIVIO_EMAIL_CHANGE_PASSWORD` only on `fix/cyber-audit-v0.1` (47f4bdff0, not pushed on 2026-12-24). **No shop branch
+   has all of it yet: the shop merges the two first.** The app also works with the old shop.
 3. **Apple review buys in Sandbox.** If `LIVIO_APPLE_SANDBOX_ACCOUNTS` is set on the shop, it must contain the review
    account, otherwise the reviewer's purchase is refused.
 
@@ -20,7 +22,7 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 | 08.02 encryption in transit | Only https in store builds; a missing or unknown `EXPO_PUBLIC_ENV` counts as a store build | `app.config.js`, `src/constants/buildEnv.ts` |
 | 06.04 outbound requests and links | Store, register, deletion and map links checked; shared files only from other apps; push `race_id` must be a number | `src/utils/safeUrl.ts`, `deepLink.ts`, `plugins/withGpxShareIntent.js`, `versionService.ts`, `HomeScreen.tsx` |
 | 10.03 sessions | A 401 logs out once, says why, cancels the start reminders; a password change and an e-mail change ask the current one; drafts only for their own account | `sessionExpiry.ts`, `unauthorizedGuard.ts`, `AppNavigator.tsx`, `EditProfileScreen.tsx`, `Useeditprofile.ts`, `feedbackDraft.ts`, `personalEventGuards.ts` |
-| 05.04 location | GPS is stopped when the engine runs without a session (phone killed Livio right at the finish); tracking-password grants, dropped when they expire, on unfollow, logout and account switch | `gpsService.ts`, `trackingGrantStore.ts`, `followService.ts` |
+| 05.04 location | GPS is stopped when the engine runs without a session (phone killed Livio right at the finish); tracking-password grants: an expired one opens nothing and is deleted 30 days after its end (the shop needs it to say "ask again"); dropped at once on unfollow, logout and account switch | `gpsService.ts`, `trackingGrantStore.ts`, `followService.ts` |
 | 05.01, 05.03 purchases | A purchase the shop refuses is final and shown as such, not retried for ever | `iapPurchaseFlow.ts`, `useMembershipplans.ts`, `MembershipPlansScreen.tsx` |
 | 08.03 permissions | Microphone and "draw over other apps" removed; purpose texts in English, Dutch, French | `app.config.js`, `locales/` |
 | 08.03 data on the phone | The tracking log (positions) and the last position are deleted once the shop has the log, also one an older version left | `gpsService.ts`, `HomeScreen.tsx` |
@@ -65,6 +67,8 @@ Store notes: "Security and stability improvements." In the Play data-safety form
   reads `password_protected` from the event's follow list (one call per 5 minutes, only with the switch on).
   **Not asked:** such a fan in a custom event (that list covers partner events only) and people on an older app
   version; they must unfollow and follow again. Decide the date with the client.
+  If the shop ever changes the secret that signs the grants, the app is not told: fans then see no position and are not
+  asked, for up to 30 days, unless they unfollow and follow the runner again.
 
 ## Checks after release
 | Check | Exact answer |
@@ -76,19 +80,12 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 | `adb logcat -s ReactNativeJS` while using the store app | no lines from Livio |
 | Android, App info, Permissions | no Microphone |
 
-## Still needed in the shop (not in this branch)
-Handed to the shop agent on 2026-12-24, who builds it in the shop's phase 1 branch. Check that it is live, and its
-switch, before calling control 10.03 done.
-
-The app now asks and sends `current_password` when the e-mail address changes, but **only the shop can enforce it**.
-Until then someone with an unlocked phone and an older app, or a stolen login, can change the e-mail, confirm it in
-their own mailbox and use "Forgot password". In `api/edit_profile_api.php`:
-1. New address: check `current_password` like for a new password (same `app_current` limit), and answer
-   `current_password_incorrect` or `too_many_attempts` in `fields`. Stage nothing then.
-2. Exception: the address that is already waiting for confirmation. "Verify now" sends only `email`, no password.
-3. App versions up to 1.0.11 do not send the password with an e-mail change. Put the check behind a switch and turn it
-   on when those versions are gone (raise `minimum_required_version`); the request carries no app version.
-4. At once, without a switch: mail the OLD address when the e-mail changes. Today only the new one gets a mail.
+## Shop part of the e-mail change (10.03)
+Built by the shop agent on `fix/cyber-audit-v0.1`, not live yet: `edit_profile_api.php` checks `current_password` for a
+new address, "Verify now" needs none until 24 hours after the code expired, and the old address gets a warning mail.
+Until it is live **and** `LIVIO_EMAIL_CHANGE_PASSWORD` is on, a stolen login or an older app can still change the
+address without the password. App versions up to 1.0.11 never send it: turn the switch on when those are gone (raise
+`minimum_required_version`). Only then is control 10.03 done.
 
 ## Runs elsewhere before release
 Shop API: its own suites, because of `logout_api`, `edit_profile_api`, `verify_tracking_password_api`,

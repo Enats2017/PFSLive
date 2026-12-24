@@ -15,7 +15,8 @@ Done so far (2026-12-24):
 
 ## Before you start
 - Preview build of this branch on one iPhone and one Android phone, connected to a test shop that runs
-  `fix/cyber-audit-2-v0.1`. Never the live shop.
+  `fix/cyber-audit-2-v0.1` **merged with** `fix/cyber-audit-v0.1`: the first alone fails steps 24, 24b and 26, the
+  second alone step 20. Never the live shop.
 - One test account (A) and one account that may be deleted, on another phone. Do not use your own account.
 
 | # | Do | Expect | Tested |
