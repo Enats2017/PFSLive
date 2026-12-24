@@ -236,6 +236,48 @@ test('a missing or wrong current password is also said near Save (the field is h
   assert.ok(/fieldErrors: missingPassword \? \[missingPassword\] : undefined/.test(read('hooks/Useeditprofile.ts')), 'the local check reports no code');
 });
 
+test('Cancel of a waiting e-mail sends only the cancel flag: no password needed, nothing else saved, typed edits stay', async () => {
+  // The real hook on a minimal React (state in slots, one render), the API stubbed.
+  const Mod = require('module');
+  const orig = Mod._load;
+  const slots: any[] = []; let i = 0; const sent: any[] = [];
+  const react = {
+    useState: (v: any) => { const k = i++; if (!(k in slots)) slots[k] = v; return [slots[k], (n: any) => { slots[k] = typeof n === 'function' ? n(slots[k]) : n; }]; },
+    useRef: (v: any) => { const k = i++; if (!(k in slots)) slots[k] = { current: v }; return slots[k]; },
+    useCallback: (f: any) => f, useMemo: (f: any) => f(), useEffect: () => {},
+  };
+  Mod._load = function (r: string, ...a: any[]) {
+    if (r === 'react') return { __esModule: true, default: react, ...react };
+    if (r === 'react-i18next') return { useTranslation: () => ({ t: (k: string) => k }) };
+    if (/i18n$/.test(r)) return { getCurrentLanguageId: () => 1 };
+    if (/Editprofileservice$/.test(r)) return { ValidationError: class extends Error {}, editProfileApi: async (p: any, pic: any) => { sent.push([p, pic]); return { message: 'profile_updated', profile: {} }; } };
+    if (/CountrySelector$|profileServices$/.test(r)) return {};
+    return orig.call(this, r, ...a);
+  };
+  try {
+    const ts = require('typescript');
+    const m: any = { exports: {} };
+    const file = path.join(ROOT, 'src/hooks/Useeditprofile.ts');
+    const js = ts.transpileModule(read('hooks/Useeditprofile.ts'), { compilerOptions: { module: 'commonjs', target: 'es2019', esModuleInterop: true } }).outputText;
+    const local = (r: string) => (/services\/(authFlowGuards)$/.test(r) ? require('./authFlowGuards')
+      : /authValidation$/.test(r) ? { ageFromDob: () => 30, needsParentConsent: () => false } : Mod._load(r, module, false));
+    new Function('module', 'exports', 'require', '__filename', js)(m, m.exports, local, file);
+    const render = () => { i = 0; return m.exports.useEditProfile({ email: 'old@example.test' }); };
+    const h = render();
+    h.applyDraft({ firstname: 'Typed' }); h.setField('password', 'new-one'); h.setField('confirmPassword', 'new-one');
+    h.setPicture({ uri: 'file:///p.jpg', name: 'p.jpg', type: 'image/jpeg' });
+    const r = await render().submit(undefined, { cancelEmailChange: true });
+    assert.strictEqual(r.ok, true, 'refused: ' + JSON.stringify(r.fieldErrors));
+    assert.deepStrictEqual(sent, [[{ cancel_email_change: '1' }, undefined]]);
+    const after = render();
+    assert.strictEqual(after.form.firstname, 'Typed'); assert.strictEqual(after.form.password, 'new-one');
+    assert.ok(after.picture, 'the chosen photo is dropped');
+  } finally { Mod._load = orig; }
+  const screen = read('screens/AuthScreens/EditProfileScreen.tsx');
+  const c = screen.slice(screen.indexOf('const handleCancelPending'), screen.indexOf('const avatarUri'));
+  assert.ok(/setPendingCancelled\(true\)/.test(c) && !/loadProfile\(\)/.test(c), 'a reload would wipe the typed edits');
+});
+
 test('login and device change explain too_many_attempts', () => {
   const s = read('screens/AuthScreens/LoginScreen.tsx');
   const n = (s.match(/case 'too_many_attempts':[\s\S]{0,200}login:errors\.tooManyAttempts/g) || []).length;
