@@ -288,6 +288,20 @@ test('F17 draft round-trip; older than a day or unreadable → nothing', () => {
   assert.strictEqual(parseDraft(raw, now + DRAFT_MAX_AGE_MS + 1), null);
   assert.strictEqual(parseDraft('{oops', now), null);
 });
+test('F17 a draft reaches only the account that typed it (cyber audit 2026-12-24)', () => {
+  const { serializeDraft, parseDraft, hasPendingDraft } = G();
+  const now = 1_800_000_000_000;
+  const f = { name: 'Trail', eventTypeId: 3, categoryId: 59, date: '2099-01-01', startTime: '', file: null };
+  const mine = serializeDraft({ ...f, customerId: 1 }, now);
+  assert.strictEqual(parseDraft(mine, now, 2), null, 'another account');
+  assert.strictEqual(hasPendingDraft(mine, now, 2), false, 'not sent to the form either');
+  assert.strictEqual(parseDraft(mine, now, 1).name, 'Trail');
+  assert.strictEqual(parseDraft(mine, now, null), null, 'logged out: not shown');
+  assert.strictEqual(parseDraft(serializeDraft({ ...f, customerId: null }, now), now, 2).name, 'Trail', 'typed logged out: whoever logs in');
+  const s = read('screens/PersonalEventScreen/CreatePersonalEvent.tsx');
+  assert.ok(/serializeDraft\(\{\s*customerId: customerIdRef\.current,/.test(s), 'owner stored, read before the 401 wipes it');
+  assert.ok(/isDraftOfLoggedOutOwner\(/.test(s), 'the owner opening the form logged out must not lose it');
+});
 test('F17 CreatePersonalEvent saves the draft on 401 and restores + clears it on open', () => {
   const s = read('screens/PersonalEventScreen/CreatePersonalEvent.tsx');
   // (room for the N5 file copy that now runs before the draft is written)
@@ -463,9 +477,13 @@ test('F17-rest after login with a pending create draft → back to PersonalEvent
     '../constants/config': fakeConfig(),
     '../../utils/toast': { toastInfo: () => {} },
     '../i18n': { __esModule: true, default: { t: (k) => k } },
+    '../services/tokenService': { tokenService: { getCustomerId: async () => 1 } },
   }).usePendingRegistration;
   await hook({ reset: (r) => resets.push(r) }).handleAfterAuth();
   assert.deepStrictEqual(resets[0] && resets[0].routes.map((r) => r.name), ['HomeScreen', 'PersonalEvent']);
+  store.set(g.PERSONAL_EVENT_DRAFT_KEY, g.serializeDraft({ name: 'Trail', eventTypeId: 3, categoryId: 59, date: '2099-01-01', startTime: '', file: null, customerId: 2 }, Date.now())); resets.length = 0;
+  await hook({ reset: (r) => resets.push(r) }).handleAfterAuth();
+  assert.deepStrictEqual(resets[0].routes.map((r) => r.name), ['HomeScreen'], "another account's draft → Home");
   store.clear(); resets.length = 0;
   await hook({ reset: (r) => resets.push(r) }).handleAfterAuth();
   assert.deepStrictEqual(resets[0].routes.map((r) => r.name), ['HomeScreen'], 'no draft → Home as before');
