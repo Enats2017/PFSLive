@@ -45,6 +45,7 @@ import {
   isGpxErrorCode,
   serializeDraft,
   parseDraft,
+  isDraftOfLoggedOutOwner,
 } from './personalEventGuards';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -106,6 +107,8 @@ const CreatePersonalEvent: React.FC<PersonalEventProps> = ({ navigation, route }
   // ✅ Synchronous submit gate (audit 2026-11-26): isSubmitting is state, seen
   // only after a re-render, so two taps in one frame both created an event.
   const submitGateRef = useRef(false);
+  // Read on open: a 401 logout wipes the stored id before Save returns.
+  const customerIdRef = useRef<number | null>(null);
   const [registrationModalVisible, setRegistrationModalVisible] = useState(false);
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>(null);
   const [membershipLimit, setMembershipLimit] = useState<number | undefined>(undefined);
@@ -139,7 +142,9 @@ const CreatePersonalEvent: React.FC<PersonalEventProps> = ({ navigation, route }
     let cancelled = false;
     (async () => {
       try {
-        const draft = parseDraft(await AsyncStorage.getItem(PERSONAL_EVENT_DRAFT_KEY), Date.now());
+        customerIdRef.current = await tokenService.getCustomerId();
+        if (isDraftOfLoggedOutOwner(await AsyncStorage.getItem(PERSONAL_EVENT_DRAFT_KEY), customerIdRef.current)) return;
+        const draft = parseDraft(await AsyncStorage.getItem(PERSONAL_EVENT_DRAFT_KEY), Date.now(), customerIdRef.current);
         await AsyncStorage.removeItem(PERSONAL_EVENT_DRAFT_KEY);
         // ✅ No draft, or its file is not used (a new share wins): drop the
         // kept copy now (re-audit 2026-11-26, N5). A used copy is dropped once
@@ -307,6 +312,7 @@ const CreatePersonalEvent: React.FC<PersonalEventProps> = ({ navigation, route }
                 ? await persistDraftFile(FileSystem, selectedFile.uri, selectedFile.name, Date.now())
                 : null;
               await AsyncStorage.setItem(PERSONAL_EVENT_DRAFT_KEY, serializeDraft({
+                customerId: customerIdRef.current,
                 name: formData.name,
                 eventTypeId: formData.selectedEventType?.value ?? null,
                 categoryId: formData.selectedCategory?.value ?? null,

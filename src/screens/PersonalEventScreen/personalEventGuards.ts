@@ -160,6 +160,8 @@ export const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export interface PersonalEventDraft {
   savedAt: number;
+  /** Who typed it; null when nobody was logged in (cyber audit 2026-12-24). */
+  customerId?: number | null;
   name: string;
   eventTypeId: number | null;
   categoryId: number | null;
@@ -175,16 +177,25 @@ export const serializeDraft = (d: Omit<PersonalEventDraft, 'savedAt'>, now: numb
  * True when a usable create draft waits (second audit 2026-11-26): after a
  * login the runner is brought back to the create form instead of Home.
  */
-export const hasPendingDraft = (raw: string | null | undefined, now: number): boolean => parseDraft(raw, now) !== null;
+export const hasPendingDraft = (raw: string | null | undefined, now: number, customerId: number | null = null): boolean =>
+  parseDraft(raw, now, customerId) !== null;
 
-/** The stored draft, or null when there is none, it is unreadable or older than a day. */
-export const parseDraft = (raw: string | null | undefined, now: number): PersonalEventDraft | null => {
+/** Kept for its owner: the form was opened while nobody is logged in. */
+export const isDraftOfLoggedOutOwner = (raw: string | null | undefined, customerId: number | null): boolean => {
+  if (!raw || customerId) return false;
+  try { return typeof JSON.parse(raw)?.customerId === 'number'; } catch { return false; }
+};
+
+/** The stored draft, or null when there is none, it is unreadable, older than a day or another account's. */
+export const parseDraft = (raw: string | null | undefined, now: number, customerId: number | null = null): PersonalEventDraft | null => {
   if (!raw) return null;
   try {
     const d = JSON.parse(raw);
     if (!d || typeof d.savedAt !== 'number' || now - d.savedAt > DRAFT_MAX_AGE_MS || now < d.savedAt - 60000) return null;
+    if (typeof d.customerId === 'number' && d.customerId !== customerId) return null;
     return {
       savedAt: d.savedAt,
+      customerId: typeof d.customerId === 'number' ? d.customerId : null,
       name: typeof d.name === 'string' ? d.name : '',
       eventTypeId: typeof d.eventTypeId === 'number' ? d.eventTypeId : null,
       categoryId: typeof d.categoryId === 'number' ? d.categoryId : null,
