@@ -93,10 +93,8 @@ class SettingsService {
         if (deviceId) {
             body.device_id = deviceId;
         }
-         console.log('[SettingsService.updateSettings] Outgoing body:', JSON.stringify(body, null, 2))
 
         const json = await this.request<UpdateSettingsResponse>(body);
-        console.log('[SettingsService.updateSettings] Response json:', JSON.stringify(json, null, 2));
         return {
             settings: json.data.settings,
             languageId: json.data.language_id,

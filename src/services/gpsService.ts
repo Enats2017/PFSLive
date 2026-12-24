@@ -8,6 +8,7 @@ import { LocationData } from './locationService';
 import { API_CONFIG } from '../constants/config';
 import i18n from '../i18n'; // adjust to wherever your configured i18next instance lives
 import { trackingSafetyService } from './trackingSafetyService';
+import { trackingLifecycle } from './trackingLifecycle';
 import { isStaleSession, PREVIOUS_DAY_QUIET_MS } from './trackingSessionRules';
 
 export interface GPSPosition {
@@ -3529,7 +3530,7 @@ export const headlessTask = async (event: { name: string; params: any }): Promis
     // Only bother for an actually-active session — if params are gone the race
     // is over / never started and there's nothing to re-attach for.
     const params = await AsyncStorage.getItem(TRACKING_PARAMS_KEY);
-    if (!params) return;
+    if (!params) { await _stopEngineWithoutSession(); return; }
 
     // Re-attach listeners into THIS fresh context so any FUTURE engine events
     // route through onLocation → processLocationForSend again.
@@ -3690,12 +3691,28 @@ const _deferReadyUntilActive = (): void => {
   });
 };
 
+// ✅ [#ORPHAN-ENGINE] (cyber audit 2026-12-24) No session, yet the engine runs:
+// the finish path clears the params BEFORE it stops the engine, so an OS kill in
+// between (or a refused stop()) left the GPS on — stopOnTerminate:false,
+// startOnBoot:true — until the next Start + Stop. Nothing was sent, but location
+// must not stay on after tracking ended. A Start writes the params before it
+// starts the engine: they are read again right before the stop. Never throws.
+const _stopEngineWithoutSession = async (): Promise<void> => {
+  try {
+    if (trackingLifecycle.isStarting()) return;
+    if (!(await BackgroundGeolocation.getState()).enabled) return;
+    if (trackingLifecycle.isStarting() || (await AsyncStorage.getItem(TRACKING_PARAMS_KEY)) !== null) return;
+    await BackgroundGeolocation.stop();
+    await addLog('🛑', 'Engine was on without a session — stopped');
+  } catch { /* silent: tried again on the next launch / wake */ }
+};
+
 const _rehydrateTrackingOnBoot = async (): Promise<void> => {
   try {
     // _doFullStop() removes TRACKING_PARAMS_KEY, so its presence is a reliable
     // "session still live" signal.
     const paramsJson = await AsyncStorage.getItem(TRACKING_PARAMS_KEY);
-    if (!paramsJson) return;
+    if (!paramsJson) { await _stopEngineWithoutSession(); return; }
 
     // ✅ A session whose gun is more than a day old was never stopped (DNF,
     // finish missed, force-quit). Resuming it would send today's fixes into that

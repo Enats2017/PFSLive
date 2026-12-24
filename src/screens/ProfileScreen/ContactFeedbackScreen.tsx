@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
     KeyboardAvoidingView,
     Platform,
@@ -17,6 +17,8 @@ import FeedbackSuccessModal from '../../components/FeedbackSuccessModal';
 import { commonStyles, palette } from '../../styles/common.styles';
 import { toastError, toastSuccess } from '../../../utils/toast';
 import { feedbackApi, validateFeedbackFields, ALLOWED_TOPICS, TopicKey, SubmitFeedbackPayload } from '../../services/feedbackApi';
+import { feedbackDraft } from '../../services/feedbackDraft';
+import { tokenService } from '../../services/tokenService';
 import { ContactFeedbackScreenprops } from '../../types/navigation';
 import { contactStyles } from '../../services/contactFeedback.styles';
 import { useLandscapeSidePadding, useSafeAreaEdges } from '../../hooks/useLandscapeSidePadding';
@@ -49,6 +51,20 @@ const ContactFeedbackScreen: React.FC<ContactFeedbackScreenprops> = ({ navigatio
     // mails, two auto-replies). The server also folds a repeat now.
     const sendingRef = useRef(false);
     const [showSuccess, setShowSuccess] = useState(false);
+    // Read on open: a 401 logout wipes the stored id before the send returns.
+    const customerIdRef = useRef<number | null>(null);
+    useEffect(() => {
+        let alive = true;
+        void tokenService.getCustomerId().then(id => {
+            if (!alive) return;
+            customerIdRef.current = id;
+            const draft = feedbackDraft.take(id);
+            if (!draft) return;
+            setMessage(prev => prev || draft.message);
+            setTopic(prev => prev ?? draft.topic);
+        });
+        return () => { alive = false; };
+    }, []);
     const scrollRef = useRef<ScrollView>(null);
     // ✅ Measured position of the message field inside the scroll content
     // (card y + field y within the card). The old fixed scrollTo({ y: 260 })
@@ -130,6 +146,7 @@ const ContactFeedbackScreen: React.FC<ContactFeedbackScreenprops> = ({ navigatio
             toastSuccess(t('success.toastMessage'));
             setShowSuccess(true);
         } else {
+            if (result.error === 'unauthorized') feedbackDraft.keep(customerIdRef.current, { topic, message });
             toastError(
                 t(`errors.${result.error}`, { defaultValue: t('errors.generic_body') }),
             );

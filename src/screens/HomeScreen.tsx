@@ -43,6 +43,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notificationPermissionService, forgetSentPushToken } from '../services/notificationPermissionService';
 import { locationQueueService } from '../services/locationQueueService';
 import { tokenService } from '../services/tokenService';
+import { markSessionEnded } from '../services/sessionExpiry';
 import { useAuth } from '../context/AuthContext';
 import { API_CONFIG, getApiEndpoint, getDeviceId } from '../constants/config';
 import { useNotifications, NotificationData } from '../hooks/useNotifications';
@@ -752,7 +753,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   //    to log in again; the queue drains under the new token.
   //  - no session → logged out as before, but told so instead of silently.
   // No token sent at all → nothing to tell (a fan), the old silent path.
-  const handleUnauthorized = useCallback(async (hadToken: boolean) => {
+  const handleUnauthorized = useCallback(async (hadToken: boolean, token: string | null = null) => {
     // ✅ A Start in progress counts as live (2026-11-26 re-audit): a 401 on the
     // Start's own fresh home fetch logged the runner out while the start went on
     // with old home data and no token. Kept + asked to log in, like mid-race.
@@ -767,6 +768,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       }
       return;
     }
+    // ✅ This session is ended HERE, with its own popup: a late 401 of the same
+    // token (e.g. the readiness report) must not reset the stack over it.
+    markSessionEnded(token);
     await tokenService.removeToken();
     logout();
     setHasToken(false);
@@ -825,7 +829,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           console.log('🔐 Token invalid/expired - clearing session silently');
         }
 
-        await handleUnauthorized(!!token);
+        await handleUnauthorized(!!token, token);
         setLoading(false);
         return null;
       }
@@ -835,7 +839,6 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         // A token that works again (logged in anew) may be asked about again.
         if (token) loginPromptShownRef.current = false;
         setHomeData(response.data.data);
-        console.log("11111", response.data.data);
 
 
         // ✅ Calculate server time offset.
@@ -883,7 +886,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           console.log('🚨 401 Unauthorized - clearing session silently');
         }
 
-        await handleUnauthorized(!!token);
+        await handleUnauthorized(!!token, token);
         return null;
       }
 

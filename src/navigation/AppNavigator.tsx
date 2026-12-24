@@ -55,6 +55,9 @@ import { navigationRef } from './navigationRef';
 import { clearPendingRegistration } from '../hooks/usePendingRegistration';
 import { useAppleRecovery } from '../hooks/useAppleRecovery';
 import { setSessionEndedHandler } from '../services/sessionExpiry';
+import { startReminderService } from '../services/startReminderService';
+import i18n from '../i18n';
+import { toastError } from '../../utils/toast';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -102,6 +105,9 @@ export const AppNavigator: React.FC = () => {
     // login (audit 2026-11-26, H2). Callers that want to resume one save it
     // AFTER awaiting logout (useRegistrationHandler / ParticipantResult).
     await clearPendingRegistration();
+    // No "start tracking" reminder on a logged-out phone, whichever screen or
+    // 401 ended the session. Not awaited: the logout must not wait for it.
+    void startReminderService.cancel();
     setIsLoggedIn(false);
     // Detach the Firebase user ID. Without this, everything the next
     // person does on this device is still attributed to the account that
@@ -118,6 +124,8 @@ export const AppNavigator: React.FC = () => {
       resetToLogin: () => {
         if (navigationRef.isReady()) {
           navigationRef.reset({ index: 0, routes: [{ name: 'LoginScreen' }] });
+          // Say why: the 401 can come from a silent background call.
+          toastError(i18n.t('errorScreen:codes.session_expired.title'), i18n.t('errorScreen:codes.session_expired.message'));
         }
       },
     });

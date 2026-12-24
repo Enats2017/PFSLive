@@ -192,7 +192,7 @@ class LiveTrackingService {
                 requestBody.tracking_grants = trackingGrants;
             }
 
-            console.log('📡 Live tracking request:', requestBody);
+            // Never log requestBody: it carries the private-runner grants.
             
             let response: Response;
             try {

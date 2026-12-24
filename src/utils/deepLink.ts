@@ -64,10 +64,10 @@ export function sharedGpxFromUrl(url: string | null | undefined): { uri: string;
  */
 export function isSharedContentUri(uri: string | null | undefined): boolean {
   const m = /^content:\/\/([^/?#]+)([^?#]*)/i.exec(uri ?? '');
-  if (!m) return false;
+  if (!m || m[1].includes('%')) return false;   // Android decodes an encoded authority: could name ours
   const authority = m[1].slice(m[1].lastIndexOf('@') + 1).toLowerCase();   // "0@authority" = user 0
   if (!authority.startsWith('eu.passionforsports.livio')) return true;
-  return /\.gpx$/i.test(m[2]) && !/\.\.|%2e|%2f|%5c/i.test(m[2]);
+  return /\.gpx$/i.test(m[2]) && !/(^|\/)\.\.(\/|$)|%2e|%2f|%5c/i.test(m[2]);
 }
 
 let lastLink: { url: string; at: number } | null = null;
