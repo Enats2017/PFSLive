@@ -53,6 +53,9 @@ Store notes: "Security and stability improvements." In the Play data-safety form
 | Android, App info, Permissions | no Microphone |
 
 ## Still needed in the shop (not in this branch)
+Handed to the shop agent on 2026-12-24, who builds it in the shop's phase 1 branch. Check that it is live, and its
+switch, before calling control 10.03 done.
+
 The app now asks and sends `current_password` when the e-mail address changes, but **only the shop can enforce it**.
 Until then someone with an unlocked phone and an older app, or a stolen login, can change the e-mail, confirm it in
 their own mailbox and use "Forgot password". In `api/edit_profile_api.php`:

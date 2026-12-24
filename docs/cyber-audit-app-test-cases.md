@@ -6,7 +6,11 @@
 Done so far (2026-12-24):
 - Command line, commit 5f808f4: type check and all 31 test suites (30 pass, `test:growth` has 1 known failure), see `docs/cyber-audit-app-deploy.md`.
 - iOS cloud simulator, commit d26ea22, existing development build 1.0.10 with this branch's JavaScript and a mock server: the app
-  starts; Home and Login (logged out, English) show correctly. **Nothing else was reached**, no login was completed.
+  starts; Home and Login (logged out, English) show correctly.
+- Second iOS simulator run, commit ac55832, same build and mock server, English: 5 wrong passwords, then the "too many
+  wrong passwords, wait 15 minutes" message; login with the right one (after resetting the mock, the 15 minutes were
+  not waited for); Account opens; saving without changes works; new e-mail without the current password: field under
+  the e-mail, message visible without scrolling, nothing sent. Not reached: wrong current password, revoked login.
 
 ## Before you start
 - Preview build of this branch on one iPhone and one Android phone, connected to a test shop that runs
@@ -15,12 +19,12 @@ Done so far (2026-12-24):
 
 | # | Do | Expect | Tested |
 |---|---|---|---|
-| 1 | Login: account A, wrong password, 5 times | "invalid" message each time | not tested |
-| 2 | Try a 6th time | Message that there were too many attempts | not tested |
+| 1 | Login: account A, wrong password, 5 times | "invalid" message each time | iOS simulator with mock server: as expected. Phone and test shop: not tested |
+| 2 | Try a 6th time | Message that there were too many attempts | iOS simulator with mock server: as expected. Phone and test shop: not tested |
 | 3 | After 15 minutes, log in with the right password | Home of account A | not tested |
 | 4 | Profile, Edit profile: new password, wrong current password | Error under the current password; still logged in | not tested |
 | 5 | Same with the right current password | Saved; still logged in | not tested |
-| 5a | Same screen: type another e-mail address, leave the current password empty, Save | The current password field stands under the e-mail and shows an error, and a message appears without scrolling; no popup, no code sent | not tested |
+| 5a | Same screen: type another e-mail address, leave the current password empty, Save | The current password field stands under the e-mail and shows an error, and a message appears without scrolling; no popup, no code sent | iOS simulator with mock server: as expected. Phone and test shop: not tested |
 | 5c | iPhone with a saved Livio login: change the e-mail, let the phone fill in the current password | The new e-mail address stays as typed | not tested |
 | 5b | Fill in the right current password, Save, confirm | Code screen; the address changes only after the code | not tested |
 | 5d | With an address waiting for confirmation: type another first name and a new password, tap Cancel on the notice | Notice gone, "cancelled" message; the typed name is still in the form and not saved | not tested |
