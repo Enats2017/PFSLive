@@ -188,6 +188,16 @@ test('feedback typed before a 401 logout is still there after logging in again (
   assert.ok(/result\.error === 'unauthorized'[\s\S]{0,80}feedbackDraft\.keep\(/.test(s) && /feedbackDraft\.take\(/.test(s), 'screen not wired');
 });
 
+test('every network call has a deadline (audit 06.04): no plain fetch() without one', () => {
+  const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+  const bad = [];
+  for (const f of walk('src').filter((x) => /\.tsx?$/.test(x) && !/\.test\.ts$/.test(x) && x !== 'src/utils/fetchWithTimeout.ts')) {
+    const src = code(f);
+    for (const m of src.matchAll(/(?<![\w.])fetch\(/g)) if (!/signal:/.test(src.slice(m.index, m.index + 500))) bad.push(f);
+  }
+  assert.deepStrictEqual(bad, []);
+});
+
 // ── Purchases ───────────────────────────────────────────────────────────────
 test('sandbox_not_allowed is final: not retried, not shown as "payment received"', () => {
   const { isTransientVerifyError } = load('src/hooks/iapPurchaseFlow.ts');
