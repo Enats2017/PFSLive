@@ -204,12 +204,24 @@ test('authService.logout revokes server-side first (best effort), then logs out 
 
 test('password change sends current_password and shows current_password_incorrect / too_many_attempts', () => {
   const hook = read('hooks/Useeditprofile.ts');
-  assert.ok(/\{ password: effective\.password, current_password: effective\.currentPassword \}/.test(hook), 'current_password not sent');
+  assert.ok(/passwordNeeded\(effective\) && \{ current_password: effective\.currentPassword \}/.test(hook), 'current_password not sent');
   assert.ok(/current_password_incorrect: 'currentPassword'/.test(hook) && /too_many_attempts: 'currentPassword'/.test(hook), 'field errors not mapped');
-  assert.ok(/candidate\.password && !candidate\.currentPassword/.test(hook), 'no client check for an empty current password');
+  assert.ok(/passwordNeeded\(candidate\) && !candidate\.currentPassword/.test(hook), 'no client check for an empty current password');
   assert.ok(!/tokenService/.test(hook), 'the hook must not touch the token: this phone stays logged in');
   const screen = read('screens/AuthScreens/EditProfileScreen.tsx');
   assert.ok(/value=\{form\.currentPassword\}/.test(screen) && /errorMessage=\{errors\.currentPassword\}/.test(screen), 'no current-password field');
+});
+
+test('a new e-mail address needs the current password too (else: change it, confirm in the own mailbox, Forgot password)', () => {
+  const { needsCurrentPassword } = require('./authFlowGuards');
+  const f = (password: string, email: string, saved: string | undefined) => needsCurrentPassword({ password, email }, saved);
+  assert.strictEqual(f('', 'new@example.test', 'old@example.test'), true, 'new address');
+  assert.strictEqual(f('', ' Old@Example.test ', 'old@example.test'), false, 'same address');
+  assert.strictEqual(f('secret', 'old@example.test', 'old@example.test'), true, 'new password');
+  assert.strictEqual(f('', 'x@example.test', undefined), false, 'profile not loaded');
+  const screen = read('screens/AuthScreens/EditProfileScreen.tsx');
+  assert.ok(/if \(emailChangeReady && form\.currentPassword\)/.test(screen), 'the confirm popup must wait for the password');
+  assert.strictEqual((screen.match(/\{(!?)emailDirty && currentPasswordField\}/g) || []).length, 2, 'field next to the e-mail while that changes, else with the new password');
 });
 
 test('login and device change explain too_many_attempts', () => {
@@ -221,7 +233,7 @@ test('login and device change explain too_many_attempts', () => {
 test('every new string exists in en, fr and nl', () => {
   const keys: [string, string[]][] = [
     ['i18n/LoginScreen', ['errors.tooManyAttemptsTitle', 'errors.tooManyAttempts']],
-    ['i18n/ProfileScreen', ['labels.current_password', 'validation.current_password_required', 'validation.current_password_incorrect', 'validation.too_many_attempts']],
+    ['i18n/ProfileScreen', ['labels.current_password', 'validation.current_password_required', 'validation.current_password_required_email', 'validation.current_password_incorrect', 'validation.too_many_attempts']],
     ['i18n/FollowerEvent', ['error.tooManyAttempts']],
   ];
   for (const [dir, ks] of keys) {
