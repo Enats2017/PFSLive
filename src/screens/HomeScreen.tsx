@@ -1703,7 +1703,8 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             // log again — the duplicate rows seen on 2026-08-23. Released again if
             // the save fails so the other path can still retry.
             // A recoverable claim (gpsService LOG_CLAIM_STALE_MS): '1' only once confirmed.
-            await AsyncStorage.setItem(LOG_UPLOADED_KEY, logClaimValue());
+            const myClaim = logClaimValue();
+            await AsyncStorage.setItem(LOG_UPLOADED_KEY, myClaim);
             const uploaded = await locationService.saveTrackingLog(
               stopParticipantId,
               stopEventId,
@@ -1711,7 +1712,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               actualSentCount,   // ✅ was: locationUpdateCount
               remaining,
             );
-            if (uploaded === false) {
+            if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) !== myClaim) {
+              logSettled = false;   // a new Start took over: its flag and pending key are not ours
+            } else if (uploaded === false) {
               logSettled = false;
               try { await AsyncStorage.removeItem(LOG_UPLOADED_KEY); } catch { /* silent */ }
             } else {

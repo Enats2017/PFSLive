@@ -816,6 +816,10 @@ const _uploadTrackingLogOnFinish = async (
     // saveTrackingLog swallowed its errors and returned void, never actually had.
     // (The claim itself is now taken right after the check above.)
     const uploaded = await locationService.saveTrackingLog(participantId, eventId, logs, sentCount, remaining);
+    // Not our claim any more: a new Start cleared it during the upload. A '1'
+    // written now would mark the NEW session's log as sent, and it would then be
+    // skipped and deleted (clearUploadedTrackingLog).
+    if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) !== myClaim) return;
     if (uploaded === false) {
       try { await AsyncStorage.removeItem(LOG_UPLOADED_KEY); } catch { /* silent */ }
       return;
