@@ -9,7 +9,7 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
    `runtimeVersion` follows it: an `eas update` from this branch would reach those phones with JavaScript that does
    not match their native code. Raise `version` in `app.config.js` first.
 2. **The shop goes first**, with its three switches off. Everything the app needs is on the shop branch
-   `fix/cyber-audit-2-v0.1` from commit bc66ac95e (both shop audit branches merged; local only, not pushed on
+   `fix/cyber-audit-2-v0.1` from commit bc66ac95e (both shop audit branches merged; pushed on
    2026-12-24). The app also works with the old shop.
 3. **Apple review buys in Sandbox.** If `LIVIO_APPLE_SANDBOX_ACCOUNTS` is set on the shop, it must contain the review
    account, otherwise the reviewer's purchase is refused.

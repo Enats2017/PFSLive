@@ -17,13 +17,19 @@ Done so far (2026-12-24):
 - Preview build of this branch on one iPhone and one Android phone, connected to a test shop that runs
   `fix/cyber-audit-2-v0.1` at bc66ac95e or later. Never the live shop.
 - The test shop is `larssie_cyber2` on the development PC. A phone can not open `localhost`: build with
-  `EXPO_PUBLIC_API_URL` on the PC's own network address, phone and PC on the same Wi-Fi. Development and preview builds
-  allow http, a store build does not.
-- Private runner there: 990123, public runner: 990124, custom event 100149. **Step 24b needs a partner event**: the app
-  does not ask in a custom event (known limit).
+  `EXPO_PUBLIC_API_URL` = `http://192.168.1.209/larssie_cyber2/api` (no slash at the end), phone and PC on the same
+  Wi-Fi. The router gives the PC that address: if it changes, the build no longer reaches the shop. Development and
+  preview builds allow http, a store build does not.
+- **Partner event 990957** (10 km; its date is 2026-12-24, ask the shop agent to move it when testing later): private
+  runner 990131 (bib 101), public runner 990132 (bib 102). Log in as 990131 on one phone (this is account A) and as
+  990132 on the other (the fan). Custom event 100149 has private runner 990123 and public runner 990124.
+- **Step 24b needs the partner event** (the app does not ask in a custom event, known limit) and starts with
+  `LIVIO_TRACKING_GRANT` off, so do it before step 24.
+- The two runners' e-mail addresses are not real. For the steps with an e-mail code, change A to an address you can read.
+- Step 19 can not be done there: the app opens only https pages. **Never send the deletion form of the live site.**
 - A grant lives 2 minutes on that test shop (12 hours by default), so in steps 24 and 24b the sheet comes back about
   2 minutes after a right password. That is correct there.
-- One test account (A) and one account that may be deleted, on another phone. Do not use your own account.
+- Step 19 needs an account that may be deleted, on a test shop with https. Do not use your own account.
 
 | # | Do | Expect | Tested |
 |---|---|---|---|
