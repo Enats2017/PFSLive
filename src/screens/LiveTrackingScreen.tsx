@@ -36,6 +36,7 @@ import * as Location from 'expo-location';
 import { isTracking } from '../services/gpsService';
 import { useDimensions } from '../hooks/useDimensions';
 import { useLockedRunner } from '../hooks/useLockedRunner';
+import { privateFollowsWithoutGrant } from '../services/privateFollows';
 import { TrackingPasswordModal } from '../components/TrackingPasswordModal';
 import { analyticsService } from '../services/analyticsService';
 import { ANALYTICS_SCREENS, ANALYTICS_BUTTONS, ANALYTICS_PARAMS } from '../constants/analyticsScreens';
@@ -407,10 +408,13 @@ const LiveTrackingScreen: React.FC<LiveTrackingScreenProps> = ({ route, navigati
     // time, which would restart the 60 s countdown on each return to the screen.
     }, [hasLoadedInitialData.current, loading, selectedDistance, followsKey, refreshMs, isFocused]);
 
+    const focusedRef = useRef(isFocused);
+    focusedRef.current = isFocused;
+    const privateNames = useRef<Record<number, string>>({});
     // Private runner whose access ended: ask the password, then refresh the map.
     const lockedRunner = useLockedRunner(t, () => requestSeq.current, () => { void loadLiveTrackingData(true); });
     const lockedParticipant = participants.find((p) => Number(p.customer_app_id) === lockedRunner.id);
-    const lockedName = lockedParticipant ? `${lockedParticipant.firstname ?? ''} ${lockedParticipant.lastname ?? ''}`.trim() : '';
+    const lockedName = lockedParticipant ? `${lockedParticipant.firstname ?? ''} ${lockedParticipant.lastname ?? ''}`.trim() : (privateNames.current[lockedRunner.id ?? 0] ?? '');
 
     const loadLiveTrackingData = async (autoRefresh: boolean, overrideDistance?: DistanceOption | null) => {
         // Tag this request (utils/liveMapRequests): its answer is only applied
@@ -487,7 +491,20 @@ const LiveTrackingScreen: React.FC<LiveTrackingScreenProps> = ({ route, navigati
             );
             if (!isCurrent()) { dropStale(); return; }
             lastAppliedSeq.current = seq;
-            lockedRunner.offer(response.data.tracking_locked, seq);
+            // Not awaited: the map does not wait for it.
+            void privateFollowsWithoutGrant({
+                locked: response.data.tracking_locked,
+                productAppId: product_app_id,
+                isCustomEvent,
+                followedIds: Array.from(followedUsers),
+                hasBibs: eventBibs.length > 0,
+                followsKey,
+                selfId,
+            }).then((missing) => {
+                missing.forEach((r) => { privateNames.current[r.id] = r.name; });
+                // Not under another screen: the runner may be unfollowed there. The next answer lists them again.
+                if (focusedRef.current && lastAppliedSeq.current === seq) lockedRunner.offer(response.data.tracking_locked, seq, missing.map((r) => r.id));
+            });
 
             console.log('✅ Live tracking data received:', {
                 participants: response.data.participants.length,

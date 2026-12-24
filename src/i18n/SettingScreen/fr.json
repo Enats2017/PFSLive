@@ -41,8 +41,8 @@
     "subtitle": "Ce profil est protégé par un mot de passe. Entrez le mot de passe pour suivre.",
     "placeholder": "Entrez le mot de passe d'accès",
     "submit": "Vérifier et suivre",
-    "mapSubtitle": "Votre accès à {{name}} a pris fin. Entrez à nouveau le mot de passe de suivi pour voir sa position.",
-    "mapSubtitleNoName": "Votre accès à un participant privé a pris fin. Entrez à nouveau le mot de passe de suivi pour voir sa position.",
+    "mapSubtitle": "Le suivi de {{name}} est privé. Entrez le mot de passe de suivi pour voir sa position sur la carte.",
+    "mapSubtitleNoName": "Le suivi de ce participant est privé. Entrez le mot de passe de suivi pour voir sa position sur la carte.",
     "mapSubmit": "Vérifier"
   }
 }

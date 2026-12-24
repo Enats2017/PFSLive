@@ -7,6 +7,7 @@ import { nextLockedRunner } from '../utils/trackingGrants';
  * ✅ Private runner whose access ended (cyber audit 05.04): the live map answer
  * lists them in `tracking_locked` (the grant expired, or they changed the
  * password). Ask that password again instead of silently showing nothing.
+ * `missing` = private follows never unlocked on this phone (privateFollows.ts).
  * One runner at a time; closed = not asked again on this visit. Never logs.
  *
  * `latestSeq` = the newest live-map request sent: answers to requests from before
@@ -22,8 +23,14 @@ export function useLockedRunner(t: (key: string) => string, latestSeq: () => num
   const unlockedRef = useRef(onUnlocked);
   unlockedRef.current = onUnlocked;
 
-  const offer = useCallback((listed: unknown, seq: number) => {
-    setId((current) => current ?? nextLockedRunner(listed, (r) => seq <= (answeredUntil.current.get(r) ?? -1)));
+  const offer = useCallback((listed: unknown, seq: number, missing: number[] = []) => {
+    setId((current) => {
+      // No longer listed (unfollowed, public again): the question goes, unless its check runs.
+      if (current !== null && (submitting.current || missing.includes(current)
+        || nextLockedRunner(listed, (r) => r !== current) !== null)) return current;
+      return nextLockedRunner(listed, (r) => seq <= (answeredUntil.current.get(r) ?? -1))
+        ?? nextLockedRunner(missing, (r) => answeredUntil.current.has(r));
+    });
   }, []);
 
   const end = useCallback((runner: number, untilSeq: number) => {

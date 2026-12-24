@@ -6,8 +6,8 @@ import { GrantMap, grantsRequestField, parseIssuedGrant, pruneGrants, withGrant 
  * utils/trackingGrants.ts. Kept in AsyncStorage so a fan who typed a private
  * runner's password still sees that runner after an app restart, for as long
  * as the grant lives (12 h by default); an expired one opens nothing and is
- * kept 30 days only so the server can say "ask again" (KEEP_EXPIRED_S). Dropped on unfollow (that runner), and all of them on logout and
- * on an account switch (tokenService); the server voids a grant when the runner
+ * kept 30 days only so the server can say "ask again" (KEEP_EXPIRED_S). Dropped on
+ * unfollow (that runner), and all of them on logout and on an account switch (tokenService); the server voids a grant when the runner
  * changes the password.
  *
  * Never throws: a storage failure means "no grant", i.e. today's behaviour.
@@ -50,6 +50,11 @@ export const trackingGrantStore = {
       cache = next;
       await persist(next);
     } catch { /* never fail the follow over it */ }
+  },
+
+  /** A grant is stored for this runner, expired or not (the server judges that one). */
+  async has(customerAppId: number): Promise<boolean> {
+    try { return String(customerAppId) in pruneGrants(await load()); } catch { return false; }
   },
 
   /** Unfollowed: this runner's grant goes. */
