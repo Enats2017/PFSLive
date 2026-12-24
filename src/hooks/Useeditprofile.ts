@@ -265,12 +265,15 @@ export const useEditProfile = (initialProfile: Profile | null) => {
         fieldErrors?: string[]
     }> => {
         const effective: EditProfileForm = { ...form, ...overrides }
+        // ✅ Cancel sends ONLY its flag (cyber audit 2026-12-24): it used to send the
+        // whole form, so it saved half-typed edits and failed on an empty password.
+        const cancelOnly = !!opts?.cancelEmailChange
 
         if (opts?.onlyEmail) {
             if (!EMAIL_REGEX.test(effective.email.trim())) {
                 return { ok: false, isEmailChange: false, emailChangeToken: null, pendingEmail: null, fieldErrors: ['email_invalid'] }
             }
-        } else if (!validate(effective)) {
+        } else if (!cancelOnly && !validate(effective)) {
             const missingPassword = passwordNeeded(effective) && !effective.currentPassword
                 ? (effective.password ? 'current_password_required' : 'current_password_required_email')
                 : null
@@ -282,7 +285,7 @@ export const useEditProfile = (initialProfile: Profile | null) => {
         setLoading(true)
         setSuccess(false)
 
-        const payload: EditProfilePayload = opts?.onlyEmail ? { email: effective.email.trim().toLowerCase() } : {
+        const payload: EditProfilePayload = cancelOnly ? { cancel_email_change: '1' } : opts?.onlyEmail ? { email: effective.email.trim().toLowerCase() } : {
             firstname: effective.firstname.trim(),
             lastname: effective.lastname.trim(),
             email: effective.email.trim().toLowerCase(),
@@ -295,7 +298,6 @@ export const useEditProfile = (initialProfile: Profile | null) => {
             ...(effective.password && { password: effective.password }),
             ...(passwordNeeded(effective) && { current_password: effective.currentPassword }),
             ...(removePicture && { remove_profile_picture: '1' as '1' }),
-            ...(opts?.cancelEmailChange && { cancel_email_change: '1' as '1' }),
             // ✅ Only sent when the date being saved actually asks for it. Ticking
             // the box at 15 and then changing the date to an adult one would
             // otherwise record consent nobody was ever asked for.
@@ -305,7 +307,7 @@ export const useEditProfile = (initialProfile: Profile | null) => {
         }
 
         try {
-            const result = await editProfileApi(payload, opts?.onlyEmail ? undefined : (picture ?? undefined))
+            const result = await editProfileApi(payload, opts?.onlyEmail || cancelOnly ? undefined : (picture ?? undefined))
 
             const isEmailChange = result.message === 'profile_updated_verify_email'
             const emailChangeToken = isEmailChange ? result.email_change_token ?? null : null
@@ -319,6 +321,8 @@ export const useEditProfile = (initialProfile: Profile | null) => {
             setEmailChanged(isEmailChange)
             setEmailChangeToken(emailChangeToken)
             setPendingEmail(pendingEmail)
+
+            if (cancelOnly) return { ok: true, isEmailChange, emailChangeToken, pendingEmail }   // form untouched
 
             // The token is kept: the server revokes every OTHER phone's token on
             // a new password (AuthToken::revokeOthers), this one stays logged in.

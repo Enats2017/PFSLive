@@ -89,10 +89,14 @@ const EditProfileScreen = () => {
     //    language, so this re-runs after a language save (as the old [t] effect
     //    did) and must refetch quietly, without swapping the form for a spinner
     //    while handleSave is still navigating. Only the retry button shows it.
+    // The waiting address was cancelled here: hide its card without a reload,
+    // which would put the saved profile over the typed edits.
+    const [pendingCancelled, setPendingCancelled] = useState(false)
     const loadProfile = useCallback(async () => {
         clearError()
         try {
             setProfile(await fetchProfileApi())
+            setPendingCancelled(false)
         } catch (e) {
             handleApiError(e)
         }
@@ -170,7 +174,7 @@ const EditProfileScreen = () => {
     const emailChangeReady = emailDirty && EMAIL_REGEX.test(typedEmail)
 
     const serverPendingEmail =
-        profile?.pending_email && profile.pending_email.trim().toLowerCase() !== savedEmail
+        !pendingCancelled && profile?.pending_email && profile.pending_email.trim().toLowerCase() !== savedEmail
             ? profile.pending_email.trim()
             : null
 
@@ -434,11 +438,11 @@ const EditProfileScreen = () => {
                 t('profile:emailChange.pending_cancelled_title'),
                 t('profile:emailChange.pending_cancelled_message'),
             )
-            await loadProfile()
+            setPendingCancelled(true)
         } finally {
             setPendingBusy(false)
         }
-    }, [serverPendingEmail, pendingBusy, submit, t, loadProfile, reportSaveFailure])
+    }, [serverPendingEmail, pendingBusy, submit, t, reportSaveFailure])
 
     const avatarUri: string | null = picture
         ? picture.uri
