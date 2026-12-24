@@ -4,6 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
+const { X509Certificate } = require('crypto');
 const ROOT = path.join(__dirname, '..', '..');
 
 const FORBIDDEN = /(^|\/)(\.env(\..*)?|google-services\.json|GoogleService-Info\.plist|credentials\.json|[^/]*service-?account[^/]*\.json|config\.php|[^/]*\.(jks|keystore|p12|p8|pem|mobileprovision))$/i;
@@ -20,6 +21,14 @@ const SHAPES = {
 // The public certificate the app checks updates with (11.03): the one .pem that may be here, and only as a certificate.
 const UPDATE_CERT = 'certs/certificate.pem';
 const isForbidden = (f) => FORBIDDEN.test(f) && !/(^|\/)\.env\.(example|sample)$/i.test(f) && f !== UPDATE_CERT;
+// null = one RSA certificate that is valid now and for at least another year
+const certProblem = (text) => {
+  if (!/^-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----$/.test(text.trim())) return 'something else than one certificate in it';
+  let c; try { c = new X509Certificate(text); } catch { return 'not a readable certificate'; }
+  if (c.publicKey.asymmetricKeyType !== 'rsa') return 'not an RSA key';
+  if (Date.parse(c.validFrom) > Date.now()) return 'not valid yet';
+  return Date.parse(c.validTo) < Date.now() + 365 * 86400e3 ? 'expires within a year: phones will refuse updates' : null;
+};
 const isIgnored = (f) => spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: ROOT }).status === 0;
 const shapesIn = (text) => Object.keys(SHAPES).filter((k) => SHAPES[k].test(text));
 
@@ -41,7 +50,11 @@ test('update signing: git takes the public certificate and ignores the private k
   const p = path.join(ROOT, UPDATE_CERT);
   if (!fs.existsSync(p)) return;
   assert.ok(tracked.includes(UPDATE_CERT), 'certificate exists but is not committed');
-  assert.match(fs.readFileSync(p, 'utf8').trim(), /^-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----$/, 'something else than one certificate in it');
+  assert.strictEqual(certProblem(fs.readFileSync(p, 'utf8')), null);
+});
+test('update signing: a broken or mixed certificate file is refused', () => {
+  assert.strictEqual(certProblem('-----BEGIN CERTIFICATE-----\nTUlJ\n-----END CERTIFICATE-----\n'), 'not a readable certificate');
+  assert.ok(certProblem('-----BEGIN PRIVATE' + ' KEY-----\nTUlJ\n-----END PRIVATE KEY-----\n'));
 });
 test('no secret file is tracked by git', () => assert.deepStrictEqual(tracked.filter(isForbidden), []));
 test('no key or token in a tracked text file', () => {

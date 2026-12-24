@@ -6,7 +6,8 @@ const purposeTexts = require('./locales/en.json').ios;
 // `eas update` signed with its private key (kept by the owner, never here). No file = unsigned, as before.
 // Steps: docs/cyber-audit-app-deploy.md. Adding, replacing or removing it needs a new `version` + store build.
 const UPDATE_CERTIFICATE = './certs/certificate.pem';
-const signsUpdates = fs.existsSync(path.join(__dirname, UPDATE_CERTIFICATE));
+// Not in development: `npm start` would then need the private key.
+const signsUpdates = process.env.EXPO_PUBLIC_ENV !== 'development' && fs.existsSync(path.join(__dirname, UPDATE_CERTIFICATE));
 
 export default ({ config }) => {
   const mapboxDownloadToken = process.env.RNMAPBOX_MAPS_DOWNLOAD_TOKEN;
