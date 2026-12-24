@@ -4,6 +4,7 @@ import { API_CONFIG, getApiEndpoint } from "../constants/config";
 import { tokenService } from "./tokenService";
 import { trackingGrantStore } from "./trackingGrantStore";
 import { notifyUnauthorized } from "./sessionExpiry";
+import { fetchWithTimeout } from "../utils/fetchWithTimeout";
 
 interface VerifyPasswordResponse {
   success: boolean;
@@ -29,7 +30,7 @@ class FollowService {
     try {
       const token = await tokenService.getToken();
 
-      const response = await fetch(
+      const response = await fetchWithTimeout(
         getApiEndpoint(API_CONFIG.ENDPOINTS.VERIFY_TRACKING_PASSWORD),
         {
           method: "POST",
@@ -42,6 +43,7 @@ class FollowService {
             password: password.trim(),
           }),
         },
+        API_CONFIG.TIMEOUT,
       );
 
       // fetch, not apiClient: report the 401 here (cyber audit item 13).

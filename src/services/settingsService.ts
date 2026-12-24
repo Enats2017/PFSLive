@@ -2,6 +2,7 @@ import { API_CONFIG, getApiEndpoint, getDeviceId } from '../constants/config';
 import { getCurrentLanguageId } from '../i18n';
 import { tokenService } from './tokenService';
 import { notifyUnauthorized } from './sessionExpiry';
+import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 
 // ── Interfaces ────────────────────────────────────────────────────
 export interface Settings {
@@ -34,7 +35,7 @@ class SettingsService {
     // Single private fetch — no duplication
     private async request<T>(body: object): Promise<T> {
         const token = await tokenService.getToken();
-        const response = await fetch(
+        const response = await fetchWithTimeout(
             getApiEndpoint(API_CONFIG.ENDPOINTS.update_customer_setting),
             {
                 method: 'POST',
@@ -43,7 +44,8 @@ class SettingsService {
                     'Authorization': `Bearer ${token}`,
                 },
                 body: JSON.stringify(body),
-            }
+            },
+            API_CONFIG.TIMEOUT,
         );
         if (!response.ok) {
             // fetch, not apiClient: report the 401 here (cyber audit item 13).
