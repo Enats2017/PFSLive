@@ -3,6 +3,7 @@ import { API_CONFIG, getApiEndpoint, getDeviceId } from '../constants/config';
 import { apiClient } from '../services/api';
 import { useFollowStore } from '../store/useFollowStore';
 import { followerApi } from '../services/registerFollowerServices';
+import { trackingGrantStore } from '../services/trackingGrantStore';
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { forgetSentPushToken, notificationPermissionService } from '../services/notificationPermissionService';
@@ -990,6 +991,7 @@ export async function unfollowUser(id: any): Promise<void> {
       throw e;
     }
     await rememberRemovalIfUnadopted(validId);
+    await trackingGrantStore.drop(validId);   // no longer followed → no private position (05.04)
     // ✅ Bib follows known to be this athlete's go too (see rememberBibOwners):
     // unfollowing on the profile / athlete search / "Following" list used to
     // leave an event bib follow behind — checkpoint pushes kept coming and the
@@ -1115,6 +1117,7 @@ export async function smartUnfollow(
   const bibFollowed = await isBibFollowed(productAppId, bib);
   if (bibFollowed) {
     await unfollowBib(productAppId, bib);
+    if (validCustomerId !== null) await trackingGrantStore.drop(validCustomerId);
   }
 }
 

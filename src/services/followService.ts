@@ -57,9 +57,7 @@ class FollowService {
         throw new Error("invalid_response");
       }
 
-      if (__DEV__) {
-        console.log("FULL RESPONSE:", json);
-      }
+      // Never log the answer: it carries the grant.
       if (!json?.success) {
         throw new Error(
           (json?.error as VerifyPasswordError) || "unknown_error",

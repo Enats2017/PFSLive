@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { trackingGrantStore } from './trackingGrantStore';
 // NOTE: deliberately does NOT import from constants/config. config.ts's
 // getHeaders() calls tokenService.getToken(), so importing API_CONFIG back here
 // (it was imported and never used) closed a circular dependency for nothing.
@@ -173,6 +174,7 @@ async function wipeCredentials(): Promise<void> {
     SecureStore.deleteItemAsync(TOKEN_KEY),
     SecureStore.deleteItemAsync(CUSTOMER_KEY),
     AsyncStorage.multiRemove([LEGACY_TOKEN_KEY, LEGACY_CUSTOMER_KEY]),
+    trackingGrantStore.clear(),   // private runners this account could see (cyber audit 05.04)
   ]);
   for (const r of results) {
     if (r.status === 'rejected') console.error('❌ Error clearing credential store:', r.reason);
@@ -217,6 +219,9 @@ export const tokenService = {
   },
 
   async saveCustomerId(id: number | string): Promise<void> {
+    // Another account without a logout in between: its predecessor's grants go.
+    const previous = await readWithFallback(CUSTOMER_KEY, LEGACY_CUSTOMER_KEY).catch(() => null);
+    if (previous && previous !== String(id)) await trackingGrantStore.clear();
     try {
       await SecureStore.setItemAsync(CUSTOMER_KEY, String(id), SECURE_OPTS);
       await AsyncStorage.removeItem(LEGACY_CUSTOMER_KEY).catch(() => {});
