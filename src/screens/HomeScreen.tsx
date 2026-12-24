@@ -1212,6 +1212,8 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       }
       setSendingInterval(intervalValue);
 
+      // An old session closed before this Start (cold boot): not this one's business.
+      takeStaleClose();
       setIsGPSActive(true);
       isGPSActiveRef.current = true;
 
@@ -1908,11 +1910,13 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     const interval = setInterval(async () => {
       // ✅ The background closed a session older than 24 h: back to Start, like
       // the restore below does. Not a Stop: nothing is uploaded.
-      if (takeStaleClose() && !(await isTracking())) {
+      if (!trackingLifecycle.isStarting() && takeStaleClose() && !(await isTracking())) {
         setIsGPSActive(false);
         isGPSActiveRef.current = false;
         isSendingDataRef.current = false;
         setIsSendingData(false);
+        setLocationUpdateCount(0);
+        setCurrentLocation(null);
         gpsWatchRef.current = null;
         trackingParamsRef.current = null;
         setSessionRaceName(undefined);
