@@ -1,0 +1,73 @@
+# Cyber audit, mobile app: deploy
+
+Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into master only after the device steps in
+`docs/cyber-audit-app-test-cases.md` were run.
+
+## Must know before release
+1. **New store version, no OTA.** Native parts changed (permissions, iOS transport security, share intent) and
+   `@react-native-firebase` went from 26.1.0 to 26.4.2. `version` is still 1.0.11, the same as the store builds, and
+   `runtimeVersion` follows it: an `eas update` from this branch would reach those phones with JavaScript that does
+   not match their native code. Raise `version` in `app.config.js` first.
+2. **The shop goes first.** Log out on the server, the current-password check and the purchase refusal
+   (`sandbox_not_allowed`) live on the shop branch `fix/cyber-audit-2-v0.1`. The app also works with the old shop.
+3. **Apple review buys in Sandbox.** If `LIVIO_APPLE_SANDBOX_ACCOUNTS` is set on the shop, it must contain the review
+   account, otherwise the reviewer's purchase is refused.
+
+## What changed, per audit control
+| Control | Change | Files |
+|---|---|---|
+| 06.01, 06.02 no keys or personal data in the app or logs | Unused API token and LAN addresses out of the bundle; store builds print nothing; profile, tracking password, grants and purchase answer never logged | `src/constants/config.ts`, `buildEnv.ts`, `src/utils/silenceConsole.ts`, `index.ts`, `profileServices.ts`, `settingsService.ts`, `liveTrackingService.ts`, `appleverifyservice.ts` |
+| 08.02 encryption in transit | Only https in store builds; a missing or unknown `EXPO_PUBLIC_ENV` counts as a store build | `app.config.js`, `src/constants/buildEnv.ts` |
+| 06.04 outbound requests and links | Store, register, deletion and map links checked; shared files only from other apps; push `race_id` must be a number | `src/utils/safeUrl.ts`, `deepLink.ts`, `plugins/withGpxShareIntent.js`, `versionService.ts`, `HomeScreen.tsx` |
+| 10.03 sessions | A 401 logs out once, says why, cancels the start reminders; a password change asks the current one; drafts only for their own account | `sessionExpiry.ts`, `unauthorizedGuard.ts`, `AppNavigator.tsx`, `EditProfileScreen.tsx`, `feedbackDraft.ts`, `personalEventGuards.ts` |
+| 05.03 location | GPS is stopped when the engine runs without a session (phone killed Livio right at the finish); tracking-password grants | `gpsService.ts`, `trackingGrantStore.ts`, `followService.ts` |
+| 05.01, 05.02 purchases | A purchase the shop refuses is final and shown as such, not retried for ever | `iapPurchaseFlow.ts`, `useMembershipplans.ts`, `MembershipPlansScreen.tsx` |
+| Permissions | Microphone and "draw over other apps" removed; purpose texts in English, Dutch, French | `app.config.js`, `locales/` |
+| 11.02 dependencies | `npm audit fix` without major versions: 52 to 25 advisories, 0 critical | `package-lock.json` |
+
+## Build steps (run by you)
+1. Merge, then raise `version` in `app.config.js`. `test:growth` still expects runtime 1.0.9 (known failure): change
+   that line to the new live version.
+2. In the Expo dashboard, environment `production`: `EXPO_PUBLIC_ENV` = `production` and an https `EXPO_PUBLIC_API_URL`.
+   `EXPO_PUBLIC_API_TOKEN` and `EXPO_PUBLIC_IMAGE_URL` are no longer read and can go. An http or missing API URL gives
+   a store build that cannot reach the server.
+3. `npm ci`, then `npm run test:all`.
+4. Device test on a preview build: `eas build --profile preview --platform all`.
+5. Store build: `eas build --profile production --platform all` (build numbers go up by themselves).
+6. Submit by hand as usual.
+
+Store notes: "Security and stability improvements." In the Play data-safety form nothing new is collected.
+
+## Server switches (stay off until you decide)
+- `LIVIO_TOKEN_EXPIRY`: the app handles an expired login.
+- `LIVIO_TRACKING_GRANT`: **do not switch on yet.** A grant lasts 12 hours and the app asks the tracking password only
+  when following. A fan who followed the day before no longer sees that runner on race day and is not asked again.
+
+## Checks after release
+| Check | Exact answer |
+|---|---|
+| `npm run test:security-app` | `SECURITY APP TOTAL: 16 passed, 0 failed` |
+| `npm run test:security-native` | `NATIVE CONFIG TOTAL: 8 tests, 0 failed` |
+| `npm run test:security-bundle` | `BUNDLE TOTAL: 0 failed` |
+| `adb logcat -s ReactNativeJS` while using the store app | no lines from Livio |
+| Android, App info, Permissions | no Microphone |
+
+## Runs elsewhere before release
+Shop API: its own suites, because of `logout_api`, `edit_profile_api`, `verify_tracking_password_api`,
+`get_live_tracking_data_api`, `apple_verify_purchase_api`. livio_web: nothing in this branch changes what it receives.
+
+## Known limits
+Decided by you:
+- No Log out button in the app, so the server logout is never called by it. A session ends by a password change, an
+  account deletion or a 401.
+- On Android phones with a broken Keystore the login token falls back to normal app storage.
+- Both server switches stay off.
+
+Open, for you to decide:
+- **Changing the e-mail asks no current password.** Someone with an unlocked phone can change the e-mail, confirm it
+  in their own mailbox and then use "Forgot password". The shop must check this; old app versions do not send the
+  password with an e-mail change, so it needs a version check.
+- No certificate pinning.
+- Android backup stays on (existing choice): it holds queued positions and settings, not the login token.
+- 25 advisories left; their fixes need major versions (Expo SDK, Firebase, svg, worklets, i18next, fast-xml-parser, sharp).
+- Updates over the air are not signed (EAS code signing).

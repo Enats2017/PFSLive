@@ -1,0 +1,39 @@
+# Cyber audit, mobile app: test cases
+
+**NOT YET TESTED END TO END. Not ready to hand over.** After every step below was run, replace this block with:
+`Tested by us end to end on <date>, fix/cyber-audit-apps-v0.1 <commit>`.
+
+Done so far (2026-12-24, commit 6755586):
+- Command line: type check and the test suites, see `docs/cyber-audit-app-deploy.md`.
+- iOS cloud simulator, existing development build 1.0.10 with this branch's JavaScript and a mock server: the app
+  starts; Home and Login (logged out, English) show correctly. **Nothing else was reached**, no login was completed.
+
+## Before you start
+- Preview build of this branch on one iPhone and one Android phone, connected to a test shop that runs
+  `fix/cyber-audit-2-v0.1`. Never the live shop.
+- One test account (A) and one account that may be deleted, on another phone. Do not use your own account.
+
+| # | Do | Expect | Tested |
+|---|---|---|---|
+| 1 | Login: account A, wrong password, 5 times | "invalid" message each time | not tested |
+| 2 | Try a 6th time | Message that there were too many attempts | not tested |
+| 3 | After 15 minutes, log in with the right password | Home of account A | not tested |
+| 4 | Profile, Edit profile: new password, wrong current password | Error under the current password; still logged in | not tested |
+| 5 | Same with the right current password | Saved; still logged in | not tested |
+| 6 | Revoke the login of A on the test shop, then open Profile, Edit profile | One Login screen, message "Session expired" | not tested |
+| 7 | Contact form as A: type a message, revoke the login, Send, log in as A, open the form | The message is still there | not tested |
+| 8 | Same, but log in as B | Empty form | command line only: `npm run test:security-app`. A phone is tied to one account, so B cannot log in on A's phone |
+| 9 | Personal event with a GPX as A: revoke the login, Save, log in as A | The form comes back with its file | not tested |
+| 10 | Same, but log in as B | Home, no form of A | command line only: `npm run test:personal-events`, same reason |
+| 11 | Follow and unfollow a runner; follow one with a tracking password, wrong then right | Wrong refused, right accepted; still logged in | not tested |
+| 12 | Start tracking, screen off 5 minutes, Stop | Positions arrive; after Stop no location icon and no tracking notification | not tested |
+| 13 | Revoke the login during tracking | Tracking goes on, Livio asks to log in; after that the waiting positions are sent | not tested |
+| 14 | Android: finish a race with Livio swiped away, then open Livio | No tracking notification left | not tested |
+| 15 | Send a push for a followed runner, tap it | Opens that runner's result | not tested |
+| 16 | Share a .gpx from WhatsApp or Files to Livio (both phones) | Personal event form with the file | not tested |
+| 17 | Take a profile photo with the camera | Photo is saved; no microphone question | not tested |
+| 18 | Phone in Dutch, then French, fresh install: allow location | The question is in that language (iPhone) | not tested |
+| 19 | Settings, delete account, with the throwaway account | Website opens; after deletion the next action in the app leads to Login; no push arrives any more (the shop's part, not checked in code by us) | not tested |
+| 20 | Membership purchase with a sandbox account that is not allowed | "Could not verify" message, no membership, no endless retry | not tested, sandbox only |
+
+There is no Log out step: the app has no Log out button.
