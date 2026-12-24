@@ -16,7 +16,9 @@ import { nextLockedRunner } from '../utils/trackingGrants';
 export function useLockedRunner(t: (key: string) => string, latestSeq: () => number, onUnlocked: () => void) {
   const [id, setId] = useState<number | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
-  const [error, setError] = useState('');
+  const [failure, setFailure] = useState<{ id: number | null; text: string }>({ id: null, text: '' });
+  const setError = (text: string) => setFailure({ id, text });   // belongs to this runner only
+  const error = failure.id === id ? failure.text : '';
   const answeredUntil = useRef(new Map<number, number>());
   const submitting = useRef(false);
   const sheet = useRef(0);   // a closed sheet disowns its check still in flight
@@ -38,7 +40,7 @@ export function useLockedRunner(t: (key: string) => string, latestSeq: () => num
     sheet.current++;
     submitting.current = false;
     setIsVerifying(false);
-    setError('');
+    setFailure({ id: null, text: '' });
     setId(null);
   }, []);
 

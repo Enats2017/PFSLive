@@ -52,8 +52,9 @@ export async function privateFollowsWithoutGrant(o: {
 
     const key = `${o.productAppId}|${o.followsKey}`;
     if (!cached || cached.key !== key || Date.now() >= cached.until) {
+      const before = cached?.key === key ? cached.list : null;   // a failed refresh keeps it
       const entry = { key, until: Date.now() + FRESH_MS, list: fetchSendingPrivate(o.productAppId) };
-      entry.list = entry.list.catch(() => { entry.until = Date.now() + RETRY_MS; return []; });
+      entry.list = entry.list.catch(() => { entry.until = Date.now() + RETRY_MS; return before ?? []; });
       cached = entry;
     }
     const list = await cached.list;

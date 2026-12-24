@@ -1130,6 +1130,7 @@ const LiveTrackingScreen: React.FC<LiveTrackingScreenProps> = ({ route, navigati
 
             <TrackingPasswordModal
                 visible={isFocused && lockedRunner.id !== null}
+                runnerId={lockedRunner.id}
                 isVerifying={lockedRunner.isVerifying}
                 passwordError={lockedRunner.error}
                 onSubmit={lockedRunner.submit}

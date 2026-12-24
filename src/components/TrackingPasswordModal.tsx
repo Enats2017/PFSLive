@@ -30,6 +30,8 @@ interface Props {
     /** Live map: the runner is already followed, only the access ended. */
     subtitle?: string;
     submitLabel?: string;
+    /** Live map: the sheet can go from one runner to the next while open. */
+    runnerId?: number | null;
 }
 
 export const TrackingPasswordModal: React.FC<Props> = ({
@@ -40,6 +42,7 @@ export const TrackingPasswordModal: React.FC<Props> = ({
     onClose,
     subtitle,
     submitLabel,
+    runnerId,
 }) => {
     const { t } = useTranslation(['setting']);
     const insets = useSafeAreaInsets();
@@ -76,6 +79,8 @@ export const TrackingPasswordModal: React.FC<Props> = ({
     const keyboardOffset = useRef(new Animated.Value(0)).current;
 
     // ── Sheet entrance / exit ─────────────────────────────────────
+    useEffect(() => { setPassword(''); }, [runnerId]);
+
     useEffect(() => {
         if (visible) {
             setPassword('');
