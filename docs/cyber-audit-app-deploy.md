@@ -40,13 +40,12 @@ Branch `fix/cyber-audit-apps-v0.1` (this file is part of it). Merge it into mast
 | 08.04 | PARTIAL | Deletion runs on the website; the end of login and push on the phone was not tested |
 | 10.03 | PARTIAL | App part done; the shop must enforce the e-mail check; no Log out button (your choice) |
 | 11.02 | PARTIAL | Checks run on every pull request; they block a merge only after you make them required on GitHub; 13 high advisories left, none of that code is in the app (see Package warnings) |
-| 11.03 | PARTIAL | Lock file, actions pinned to a commit, SBOM in the run's log; signed updates are prepared, off until you add the certificate (see Signed updates) |
+| 11.03 | PARTIAL | Lock file, actions pinned to a commit, SBOM in the run's log; signed updates NOT used: Expo's Production plan (about $200/month) is needed, the account is on Starter (decided 2026-12-25) |
 | 11.04 | PARTIAL | Test steps written, not run on a phone |
 | 11.01, 11.05, 10.01, 10.02, 12.x | not in the code | GitHub settings, access, penetration test, AI policy: management evidence |
 
 ## Build steps (run by you)
-0. On the branch: raise `version` in `app.config.js`. Want signed updates in this release? Do "Signed updates" below
-   first, on the branch too: adding them later needs another version and store build.
+0. On the branch: raise `version` in `app.config.js`. Do NOT add `certs/certificate.pem` (signed updates are not used).
 1. Open the pull request, let its checks run, then make them required (see "Required checks on GitHub"; without this a
    red run blocks nothing, controls 11.01 and 11.02). Merge after the device test of step 4.
 2. In the Expo dashboard, environment `production`: `EXPO_PUBLIC_ENV` = `production` and an https `EXPO_PUBLIC_API_URL`.
@@ -110,30 +109,11 @@ Of the 12 moderate ones, two have the vulnerable package itself in the app, in a
 npm offers no safe fix for most of these: it proposes going BACK to Expo 52, Firebase 20 or svg 10. Do not run
 `npm audit fix --force`. They go away with the next Expo SDK upgrade, a separate project with its own phone tests.
 
-## Signed updates (11.03, steps for you)
-The code is ready and does nothing until `certs/certificate.pem` exists. Expo offers this only on its **Production and
-Enterprise plans**: check yours first at expo.dev, Billing. Without such a plan do not add the certificate.
-1. In the project folder, with a key folder OUTSIDE the project:
-   `npx expo-updates codesigning:generate --key-output-directory D:/livio-update-keys --certificate-output-directory certs --certificate-validity-duration-years 10 --certificate-common-name "Livio"`
-   Check that `private-key.pem` is in `D:/livio-update-keys` and not somewhere in the project.
-2. Put `private-key.pem` in a password manager and one offline backup. Never in git, chat, e-mail or the Expo dashboard.
-   If it is lost, phones with this build accept no more updates; only a new store version helps.
-3. Commit only `certs/certificate.pem` (public). `npm run test:security-secrets` fails if anything else is in it.
-4. Raise `version` in `app.config.js`. In the Expo dashboard `EXPO_PUBLIC_ENV` must be `preview` in environment
-   `preview` and `production` in environment `production`: `eas update` reads it there, not from `eas.json`.
-5. **Try it before any store build**, on the preview channel only. Make a preview build, then:
-   a. `eas update --channel preview --environment preview` WITHOUT the key must stop with an error about the private
-      key. If it publishes, signing is not on: stop here and ask.
-   b. The same with `--private-key-path D:/livio-update-keys/private-key.pem` must publish and arrive on
-      an iPhone and an Android phone.
-   If a or b goes differently, remove the certificate again and stop: a store version with a certificate that does not
-   work can never be fixed over the air.
-6. Only then make the store build. From then on every update to that version needs
-   `--channel production --environment production` and the same `--private-key-path`. Check each time that it arrives
-   on a phone: an unsigned update is refused without any message. For a fix to an OLDER, unsigned
-   store version, publish from that version's own code, without the certificate.
-
-Development builds stay unsigned, so `npm start` never needs the key.
+## Signed updates (11.03): not used
+Not in this release (decided 2026-12-25): Expo offers it only on the Production plan (about $200/month); the account is
+on Starter. Do NOT add `certs/certificate.pem` and do not run `codesigning:generate`. The code stays ready and does
+nothing without that file. Updates over the air stay unsigned, as today: keep the Expo account protected (strong
+password, two-factor login, only people who need it). Adding signing later needs a new `version` and store build.
 
 ## Required checks on GitHub (11.01, 11.02, steps for you)
 1. Open a pull request from `fix/cyber-audit-apps-v0.1` to `master` and wait until `tests` and `dependencies` are done.
@@ -155,4 +135,4 @@ Open, for you to decide:
 - No certificate pinning.
 - Android backup stays on (existing choice): it holds queued positions and settings, not the login token.
 - 25 package advisories (see Package warnings).
-- Signed updates: needs an Expo Production or Enterprise plan and your key (see Signed updates).
+- Signed updates: not used (Expo Starter plan); audit item 11.03 stays partly open, see Signed updates.
