@@ -17,6 +17,7 @@ You are the project manager: each step has its own skill, and a step starts when
 | 7 | Audit | `audit-change` | last full round is clean |
 | 8 | Deploy | `deploy-release` | live is checked, not only uploaded |
 
+- **Something is broken?** Start with `fix-bug` instead of 1 to 3. A text for the client, tester or developer, at any step: `hand-over`.
 - **Size it first.** A small fix (CLAUDE.md "Audit", Small) goes 3 > 6 > 7 without a plan document. A question is only answered.
 - **Stop and wait for the user** after 1 and 2, before every commit, merge or push, and before anything goes live. In between,
   carry on without asking. An OK for one step is not an OK for the next one.

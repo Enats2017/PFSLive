@@ -11,6 +11,7 @@ Sibling projects, NOT in this repo: `livio_web` (Next.js follower webapp), `lars
 - Any screen, style, layout or copy change: `docs/ui-rules.md`; a new screen or module: skill `design-module`.
 - New logic with input, login, location, purchases or links: skill `security-check`.
 - Something slow, or new queries, lists, polling, pictures or packages: skill `speed-check`.
+- Something is broken or reported wrong: skill `fix-bug`. A test document, message or mail for others: skill `hand-over`.
 - Verifying a change / writing test steps: `docs/testing.md`.
 - Tracking, finish detection, IAP or data-quirk work: `docs/domain-notes.md`.
 - Slow screens, start-up, memory or bundle size: skill `react-native-best-practices`. Expo / EAS / SDK work: the `expo:*`
