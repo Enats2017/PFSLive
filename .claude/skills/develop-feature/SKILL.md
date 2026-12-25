@@ -19,4 +19,5 @@ Always:
 - A renamed or new storage key: grep the text of the key in all services.
 - Phones keep old versions for weeks: the API must serve both. No new native part unless the plan says so.
 
-Next: `security-check` when it handles input, data, money or login, then `test-change`. Commit only when the user says so.
+Next: `security-check` when it handles input, data, money or login,
+`speed-check` when it adds queries, lists, polling or pictures, then `test-change`. Commit only when the user says so.
