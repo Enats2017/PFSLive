@@ -4,6 +4,10 @@ description: Test a finished change: pick the affected checks, run them, do the 
 ---
 # Test a change (PFSLive)
 
+**Always both: the affected test suites AND the device steps** done by a person: this is a phone app, Claude Chrome can't open it.
+Until somebody did the steps, say "suites passed, device steps still open", never "tested". A PHP or website part of the job is
+run in Claude Chrome.
+
 1. **Choose the suites:** `npm run test:all -- <words>` for what changed, always `npx tsc --noEmit`; screens also
    `npm run design-check`. A risky change: all of `npm run test:all`.
 2. **By hand:** Claude has no phone. Write device steps as in `docs/testing.md` "Device test steps we hand over", per platform, and mark
