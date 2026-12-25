@@ -11,10 +11,8 @@
   `npm run test:all -- <words>` for the affected ones. Affected after every change; all before calling a RISKY change
   final (CLAUDE.md "Audit").
 - Pre-existing failures: note them (with the failing line) before your change, so they are not mistaken for new ones.
-  Known as of 2026-12-18 (`npm run test:all` on master 813943d, 22/23 passed; fix/team-members-5 adds test:team-members):
-  - `test:growth` 581 passed, 1 failed: `FAIL app.config.js: the OTA runtime is the live store version 1.0.9
-    (runtimeVersion policy appVersion)`. Expected since `version` became 1.0.10 for the store release (f273648);
-    update the test once 1.0.10 is the live store version.
+  Known as of 2026-12-25 (`npm run test:all` on master e3ed746): 26/26 pass, none. After a version raise `test:growth` fails on
+  "the OTA runtime is the live store version" until the test names the new live store version.
   - Not a test, for reference: `npm run design-check` stops at `design-report --strict`: 4 inline-style findings in
     `src/screens/LiveTrackingScreen.tsx` (paddingHorizontal 10 x2, marginVertical 6, radius 8). design-audit, i18n
     and tsc pass.
@@ -24,6 +22,7 @@
 
 ## No adb / emulator
 - Never drive adb or a local emulator (launching, tapping, screenshot loops): it burns the user's credits in minutes.
+  A hook (`.claude/hooks/no-adb.mjs`) blocks it.
   Check UI with the rendered-component harness (`tests/growth/harness.js`) and `scripts/text-width.cjs` (app fonts at
   phone widths).
 - EAS cloud simulator only when the user asks for it: capped (`--max-duration-minutes 10 --max-idle-time-minutes 3`),

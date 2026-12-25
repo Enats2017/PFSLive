@@ -5,7 +5,8 @@ Nothing new should look foreign to the app.
 ## Match what exists
 - Styles live in `src/styles/<screen>.styles.ts` (`StyleSheet`). Add to the screen's own file; no inline style objects
   for anything reusable, no new styling library.
-- Colours only from `colors` in `src/styles/common.styles.ts` (brand accent `#D5DA28`). No new hex values in screens; if
+- Shared parts first: `src/components/ui` (Button, Card, Badge, ListRow, SegmentedFilter, EmptyState, Dialog).
+- Colours only from `palette` / `colors` in `src/styles/common.styles.ts` (lime `#C7D92C`, navy `#0F2447`, ink `#081C2C`). No new hex values in screens; if
   a colour is genuinely new, add it to `colors` and say so.
 - Font: Poppins (`@expo-google-fonts/poppins`) weights already used in the app. No other fonts.
 - Before adding a button, card, header or input: find the same kind of element on another screen and copy its
