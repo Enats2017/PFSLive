@@ -103,6 +103,13 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
     const q = getQ();
     assert.strictEqual(q.length, n + 1, 'the place is still recorded');
   });
+  test('a server error (HTTP 500, the 15:21 database lookup failure): the fix is queued and sent again', async () => {
+    await start(); await fire(0); const m = await runFor(120, 0);
+    M.api.handler = () => Promise.reject(Object.assign(new Error('Server error'), { type: 'server', data: { status: 500 } }));
+    M.clock += 60000; await fire(m + 300); const at = M.clock; assert.strictEqual(getQ().length, 1);
+    M.api.handler = null; await runFor(180, m + 300); assert.strictEqual(getQ().length, 0);
+    assert.strictEqual(sentFixes().filter((b) => Date.parse(b.timestamp) === at).length, 1);
+  });
   test('a live send that fails and is not queued either: the anchor stays, so the place is recorded later', async () => {
     await start(); await fire(0); const m = await runFor(120, 0); assert.strictEqual(getQ().length, 0);
     const before = M.store.get(LASTPOS);
