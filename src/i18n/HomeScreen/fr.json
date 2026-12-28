@@ -60,6 +60,8 @@
     "stopping": "Arrêt en cours…",
     "stopInProgressTitle": "Arrêt en cours",
     "stopInProgressBody": "Envoi des dernières positions. Réessayez.",
+    "alreadyFinishedTitle": "Vous avez déjà terminé",
+    "alreadyFinishedBody": "RaceResult a votre temps d'arrivée : le suivi n'est plus nécessaire.",
     "previousDayStoppedTitle": "Jour précédent arrêté",
     "previousDayStoppedBody": "Appuyez sur Démarrer pour la course du jour."
   },
@@ -127,6 +129,7 @@
     "yes": "Oui, démarrer le suivi",
     "no": "Pas encore",
     "keepOpen": "Après avoir appuyé sur Démarrer, gardez Livio à l'écran pendant 5 secondes jusqu'à voir « GPS Activé ». Ensuite, verrouillez votre téléphone et rangez-le.",
+    "mobileData": "Activez les données mobiles. Si le parcours passe une frontière, activez aussi l'itinérance.",
     "dontCloseIos": "Ne fermez pas Livio en le balayant dans le sélecteur d'apps : le suivi s'arrête jusqu'à ce que vous le rouvriez.",
     "dontCloseAndroid": "Ne fermez pas Livio et vérifiez que votre téléphone ne le met pas en veille (batterie : sans restriction)."
   },
@@ -198,6 +201,7 @@
     "watchdogBody": "Livio n'a pas enregistré votre position depuis 15 minutes. Touchez pour ouvrir Livio et reprendre le suivi.",
     "earlyTitle": "Votre course commence dans 10 minutes",
     "earlyBody": "Ouvrez Livio une fois maintenant pour que le suivi soit prêt au départ. Verrouillez ensuite votre téléphone.",
+    "notSentYetBody": "Votre course est enregistrée, mais Livio n'a pas encore pu envoyer votre position depuis le départ : vos suiveurs ne vous voient pas. Vérifiez que les données mobiles (et l'itinérance à l'étranger) sont activées. Tout ce qui a été enregistré est envoyé dès que la connexion revient.",
     "notSendingTitle": "Livio ne peut pas envoyer votre position",
     "notSendingBody": "Votre course est enregistrée, mais Livio n'a plus de connexion internet depuis 20 minutes : vos suiveurs ne vous voient pas. Vérifiez que les données mobiles (et l'itinérance à l'étranger) sont activées. Tout ce qui a été enregistré est envoyé dès que la connexion revient."
   },

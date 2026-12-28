@@ -83,6 +83,13 @@ function _describeSendError(error: any): string {
   return parts.join(' ');
 }
 
+// [#STOP-DELIVERED] see saveStopLog. 12 s for the full log + 6 s for the short one
+// stay inside trackingLifecycle's LOG_RETRY_WAIT_MS (20 s): a Start or Stop waiting
+// for the retry still gets its turn.
+const SHORT_STOP_KEY = '@PFSLive:shortStopSent';
+const SHORT_STOP_LINES = 150;
+const SHORT_STOP_TIMEOUT_MS = 6000;
+
 // ✅ [#DRAIN-REASON] (2026-12-28, Bastogne) Why the backlog is not going out. A
 // failed queued send only broke the loop: 2,490 "Drain stalled" lines and not one
 // said timeout, DNS, no data or a server answer. Logged when the reason changes,
@@ -825,6 +832,7 @@ export const locationService = {
     // upload silenced every later watch push for that runner (p9942, Terhills).
     // Left out for a Stop / finish. Builds without it are recognised by content.
     logKind?: 'wake' | 'interim',
+    timeoutMs: number = 12000,
     // Returns TRUE only on a confirmed save. It used to return void and swallow
     // every failure, so callers set their "already uploaded" flag even when the
     // upload had failed — the documented retry could never happen and the log was
@@ -844,8 +852,8 @@ export const locationService = {
           // App version + OTA update id appended: "ios 26.6" alone could never tie
           // a failing session to the build (or eas update) it was running.
           deviceInfo: `${Platform.OS} ${Platform.Version} app:${Application.nativeApplicationVersion ?? '?'} upd:${(Updates.updateId ?? 'embedded').slice(0, 8)}`,
-        }, { headers, timeout: 10000 }),
-        12000,
+        }, { headers, timeout: timeoutMs - 2000 }),
+        timeoutMs,
         'saveTrackingLog'
       );
       if (API_CONFIG.DEBUG) console.log('✅ Tracking log saved to server');
@@ -856,6 +864,29 @@ export const locationService = {
       // needs to know so it can release its claim and let the other path retry.
       return false;
     }
+  },
+
+  // ✅ [#STOP-DELIVERED] (2026-12-28, Bastogne p11714) The log of a Stop or a finish.
+  // The server learns of a Stop only from this upload. A full day's log (up to
+  // 512 KB) does not get through a weak mobile link in time: the Stop of p11714
+  // arrived 71 min late, with six pushes to a runner who had stopped. So when the
+  // full log fails, its last lines (~15 KB, they hold the Stop) go out once.
+  // TRUE = the full log is saved. After a short one the answer stays false: the
+  // callers keep the log and send all of it later.
+  async saveStopLog(participantId: string, eventId: string, logs: TrackingLogEntry[], totalSent: number, totalQueued: number): Promise<boolean> {
+    if (await this.saveTrackingLog(participantId, eventId, logs, totalSent, totalQueued)) return true;
+    try {
+      if (logs.length <= SHORT_STOP_LINES) return false;   // already small: nothing to gain
+      // The first line's time names the session, so a new Start needs no reset.
+      const session = `${participantId}|${eventId}|${logs[0].ts}`;
+      if ((await AsyncStorage.getItem(SHORT_STOP_KEY)) === session) return false;
+      const tail = logs.slice(-SHORT_STOP_LINES);
+      const short = [{ ts: tail[0].ts, icon: '✂️', msg: `Short Stop log: last ${tail.length} of ${logs.length} lines, the full log follows` }, ...tail];
+      if (await this.saveTrackingLog(participantId, eventId, short, totalSent, totalQueued, undefined, SHORT_STOP_TIMEOUT_MS)) {
+        await AsyncStorage.setItem(SHORT_STOP_KEY, session);
+      }
+    } catch { /* the full log is still pending */ }
+    return false;
   },
 
   // ✅ Lightweight liveness ping from the background heartbeat. Confirms

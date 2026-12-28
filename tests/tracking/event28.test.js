@@ -190,7 +190,174 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
   });
   results.push(await run('3. The reason a queued fix was not sent'));
 
-  /* NEXT-SECTIONS */
+  // ════════════ 4. Log size [#LOG-ROUTINE] ════════════
+  test('routine lines once a minute per kind, with the number left out; every other line kept', async () => {
+    const { addLog } = GPS();
+    for (let i = 0; i < 180; i++) {
+      await addLog('🛰️', `Transistor loc — lat:${i}`); await addLog('⏭️', `Throttled — only ${i}s since last send (min 45s) [t]`);
+      if (i % 60 === 30) await addLog('✅', `Sent OK — id:${i}`);
+      M.clock += 1000;
+    }
+    const l = await logs();
+    assert.strictEqual(l.filter((x) => /^Transistor loc/.test(x)).length, 3); assert.strictEqual(l.filter((x) => /^Throttled/.test(x)).length, 3);
+    assert.ok(/\(\+59 more like this\)$/.test(l.filter((x) => /^Transistor loc/.test(x))[1]));
+    assert.strictEqual(l.filter((x) => /^Sent OK/.test(x)).length, 3);
+  });
+  test('nothing that explains a problem is ever left out', async () => {
+    const keep = ['Sent OK — id:1', 'API rejected — Location queued (network)', 'Drain stalled 2× — backing off network for 60s', 'Queued fix not sent — network', 'Queue FULL (1500) — thinned by one fix to make room',
+      'Finish confirmed by RaceResult (finished=1) — stopping GPS', 'Tracking stopped', 'GPS engines stopped — finish line reached', 'Wake push from the server (app background)', 'Went stationary while the race is on', 'PRESTART_SKIP — fix recorded before the gun (07:00:00)', 'processLocationForSend crashed: x', 'Send gap 90s', 'Skipped — moved only 1.0m (need 15m)'];
+    const { addLog } = GPS();
+    for (const k of keep) for (let i = 0; i < 3; i++) { await addLog('x', k); M.clock += 1000; }
+    const l = await logs();
+    for (const k of keep) assert.strictEqual(l.filter((x) => x === k).length, 3, k);
+  });
+  test('a clock set back does not silence a kind; a new Start begins afresh', async () => {
+    const { addLog } = GPS();
+    await addLog('x', 'Transistor loc — 1'); M.clock -= 3600000; await addLog('x', 'Transistor loc — 2');
+    assert.strictEqual((await logs()).length, 2);
+    await start(); await addLog('x', 'Transistor loc — 3');
+    assert.ok((await logs()).includes('Transistor loc — 3'));
+  });
+  test('10 h race day: the log stays far below the server\'s 512 KB cap', async () => {
+    const { addLog, getFullTrackingLog } = GPS();
+    for (let s = 0; s < 36000; s += 5) {
+      M.clock += 5000;
+      await addLog('🛰️', 'Transistor loc — lat:50.00663 spd:2.9m/s moving:true'); await addLog('⏭️', 'Throttled — only 20.0s since last send (min 45s) [t]');
+      if (s % 60 === 0) { await addLog('📍', 'Sending — lat:50.00663 lon:5.12345 spd:2.9m/s (10.4km/h) bat:70% ele:300m [t]'); await addLog('✅', 'Sent OK — id:1098693 dist_to_finish:29.5611km [t]'); await addLog('⏱️', 'Send gap 60.0s (expected ~60s) [t]'); }
+    }
+    const size = Buffer.byteLength(JSON.stringify(await getFullTrackingLog()));
+    assert.ok(size < 400000, `${size} bytes`);
+  });
+  results.push(await run('4. The phone log'));
+
+  // ════════════ 5. No-internet warning [#NOT-SENT-YET] ════════════
+  const warned = () => M.notif.pending.find((r) => r.identifier === 'livio-not-sending');
+  const N = require('expo-notifications');
+  test('nothing sent since the gun: warned after 8 min with its own text, and the log says it was shown', async () => {
+    N.getPermissionsAsync = async () => ({ granted: true });
+    await start(1); M.api.mode = 'down'; await fire(0);
+    const m = await runFor(7 * 60, 0); assert.ok(!warned(), 'not at 7 min');
+    await runFor(3 * 60, m);
+    assert.strictEqual(warned().content.body, 'home:safety.notSentYetBody');
+    assert.strictEqual((await logs()).filter((l) => /^No-internet warning shown .*nothing sent since the start, \d+ fix/.test(l)).length, 1);
+  });
+  test('after a first sent position the 20 min rule and its text stay', async () => {
+    N.getPermissionsAsync = async () => ({ granted: true });
+    await start(1); await fire(0); let m = await runFor(120, 0); assert.ok(sentFixes().length > 0);
+    M.api.mode = 'down'; m = await runFor(17 * 60, m); assert.ok(!warned());
+    await runFor(6 * 60, m); assert.strictEqual(warned().content.body, 'home:safety.notSendingBody');
+  });
+  test('notifications off, or the call failing: the log says NOT shown, once; tracking goes on', async () => {
+    N.getPermissionsAsync = async () => ({ granted: false });
+    await start(1); M.api.mode = 'down'; await fire(0); await runFor(12 * 60, 0);
+    assert.strictEqual((await logs()).filter((l) => /^No-internet warning NOT shown, notifications are off/.test(l)).length, 1);
+    M.store.clear(); await start(1); await fire(0);
+    const orig = N.scheduleNotificationAsync;
+    N.scheduleNotificationAsync = async (r) => { if (r.identifier === 'livio-not-sending') throw new Error('notifications unavailable'); return orig(r); };
+    try { await runFor(12 * 60, 0); } finally { N.scheduleNotificationAsync = orig; }
+    assert.strictEqual((await logs()).filter((l) => /^No-internet warning NOT shown: notifications unavailable/.test(l)).length, 1);
+    assert.ok(getQ().length > 5);
+  });
+  test('the new texts exist in en, fr and nl, and the Start popup shows the mobile data line', async () => {
+    for (const l of ['en', 'fr', 'nl']) {
+      const j = JSON.parse(fs.readFileSync(`${SRC}/i18n/HomeScreen/${l}.json`, 'utf8'));
+      for (const v of [j.safety.notSentYetBody, j.startConfirm.mobileData, j.tracking.alreadyFinishedTitle, j.tracking.alreadyFinishedBody]) assert.ok(v && v.trim(), l);
+    }
+    assert.ok(/t\('home:startConfirm\.mobileData'\)/.test(fs.readFileSync(`${SRC}/screens/HomeScreen.tsx`, 'utf8')));
+  });
+  results.push(await run('5. The no-internet warning'));
+
+  // ════════════ 6. Stop reaches the server [#STOP-DELIVERED] ════════════
+  const PEND = '@PFSLive:pendingFinish', UP = '@PFSLive:logUploaded', PARAMS = '@PFSLive:trackingParams';
+  const ls = (n) => Array.from({ length: n }, (_, i) => ({ ts: 1000 + i, icon: 'x', msg: i === n - 1 ? 'Tracking stopped' : 'line ' + i }));
+  const stopLogs = () => M.api.posted.filter((p) => /save_tracking_log/.test(p.url)).map((p) => p.body);
+  // The full log times out, small bodies get through.
+  const weak = () => { M.api.handler = (url, body) => {
+    if (/save_tracking_log/.test(url) && body.logs.length > 200) return Promise.reject(Object.assign(new Error('timeout'), { type: 'network' }));
+    M.api.posted.push({ url, body }); return Promise.resolve({ success: true, data: { coordinate_id: 1, finished: 0 } });
+  }; };
+  test('weak network: the last lines go out as a Stop, once; the full log stays pending and follows', async () => {
+    weak();
+    assert.strictEqual(await L().saveStopLog('2', '12', ls(3000), 40, 0), false, 'full log still to do');
+    let s = stopLogs(); assert.strictEqual(s.length, 1);
+    assert.strictEqual(s[0].logs[s[0].logs.length - 1].msg, 'Tracking stopped'); assert.strictEqual(s[0].logKind, undefined, 'the server reads it as a Stop');
+    assert.strictEqual(s[0].totalSent, 40); assert.ok(/^Short Stop log/.test(s[0].logs[0].msg));
+    await L().saveStopLog('2', '12', ls(3000), 40, 0); assert.strictEqual(stopLogs().length, 1, 'not sent twice');
+    M.api.handler = null;
+    assert.strictEqual(await L().saveStopLog('2', '12', ls(3000), 40, 0), true); assert.strictEqual(stopLogs()[1].logs.length, 3000);
+  });
+  test('good network: one upload; no network: false and nothing marked; a short log is not sent again as short', async () => {
+    assert.strictEqual(await L().saveStopLog('2', '12', ls(3000), 1, 0), true); assert.strictEqual(stopLogs().length, 1);
+    M.api.mode = 'down'; assert.strictEqual(await L().saveStopLog('2', '12', ls(3001), 1, 0), false); assert.ok(!M.store.has('@PFSLive:shortStopSent'));
+    let tries = 0; M.api.handler = () => { tries++; return Promise.reject(new Error('x')); };
+    assert.strictEqual(await L().saveStopLog('2', '12', ls(100), 1, 0), false); assert.strictEqual(tries, 1);
+  });
+  const stopped = async (n = 300) => {
+    for (let i = 0; i < n; i++) await GPS().addLog('x', 'ride ' + i);
+    await GPS().addLog('x', 'Tracking stopped');
+    M.store.set(PEND, JSON.stringify({ participantId: '2', eventId: '12', sent: 77, queued: 0 }));
+  };
+  test('wake push after a Stop whose log never arrived: sent now, then settled; a second wake sends nothing', async () => {
+    await stopped(); await GPS().wakeFromPush();
+    const s = stopLogs(); assert.strictEqual(s.length, 1); assert.strictEqual(s[0].totalSent, 77); assert.strictEqual(s[0].logKind, undefined);
+    assert.ok(!s[0].logs.some((e) => /^Wake push from the server/.test(e.msg)), 'the server must not take it for a mid-race upload');
+    assert.ok(!M.store.has(PEND)); assert.strictEqual(M.store.get(UP), '1');
+    await GPS().wakeFromPush(); assert.strictEqual(stopLogs().length, 1);
+  });
+  test('wake push, still no network: stays pending, the claim is given back, the next wake succeeds', async () => {
+    await stopped(); M.api.mode = 'down'; await GPS().wakeFromPush();
+    assert.ok(M.store.has(PEND)); assert.ok(!M.store.has(UP));
+    M.api.mode = 'ok'; await GPS().wakeFromPush(); assert.strictEqual(stopLogs().length, 1); assert.ok(!M.store.has(PEND));
+  });
+  test('wake push: never beside a Stop or a Start, never for a live session, nothing without a pending Stop', async () => {
+    const { trackingLifecycle: lc } = load('services/trackingLifecycle');
+    await GPS().wakeFromPush(); assert.strictEqual(stopLogs().length, 0);
+    await stopped();
+    const rel = lc.beginStop(); await GPS().wakeFromPush(); assert.strictEqual(stopLogs().length, 0, 'Stop running'); rel();
+    lc.startingRef.current = true; lc.startingAtRef.current = M.clock; await GPS().wakeFromPush(); assert.strictEqual(stopLogs().length, 0, 'Start running');
+    lc.startingRef.current = false; await GPS().wakeFromPush(); assert.strictEqual(stopLogs().length, 1); assert.strictEqual(lc.isStopping(), false, 'lock released');
+  });
+  test('a finish in the background with a weak network: the short log goes out, the full one stays pending', async () => {
+    await start(); for (let i = 0; i < 300; i++) await GPS().addLog('x', 'ride ' + i);
+    weak(); await GPS().finishBackgroundStop('2', '12');
+    assert.strictEqual(stopLogs().length, 1); assert.ok(M.store.has(PEND)); assert.ok(!M.store.has(UP)); assert.ok(!M.store.has(PARAMS));
+  });
+  results.push(await run('6. The Stop reaches the server'));
+
+  // ════════════ 8. Start after the finish [#ALREADY-FINISHED] ════════════
+  const ax = require('axios').default;
+  const ping = async (over = {}, answer = { already_finished: 1 }, wait = 0) => {
+    const orig = ax.post; const bodies = [];
+    ax.post = async (u, b) => { bodies.push(b); M.clock += wait; return { data: { success: true, data: answer } }; };
+    try { return [await load('services/trackingStartService').sendTrackingStartPing({ participantId: '2', eventId: '12', startedAfterGun: true, isStillTracking: () => true, sleep: async () => {}, ...over }), bodies]; } finally { ax.post = orig; }
+  };
+  test('Start after the gun asks; "already finished" comes back as finished', async () => {
+    const [r, b] = await ping(); assert.strictEqual(r, 'finished'); assert.strictEqual(b[0].finishCheck, 1);
+    assert.strictEqual((await ping({}, { started_at: 'x' }))[0], 'sent');
+  });
+  test('before the gun, or answered more than 2 min after the tap: never finished', async () => {
+    const [r, b] = await ping({ startedAfterGun: false }); assert.strictEqual(r, 'sent'); assert.ok(!('finishCheck' in b[0]));
+    assert.strictEqual((await ping({}, { already_finished: 1 }, 3 * 60000))[0], 'sent');
+  });
+  test('a start ping delivered late from the background never asks (the runner may really have finished since)', async () => {
+    const T = load('services/trackingStartService'); const orig = ax.post; const bodies = [];
+    M.store.set(T.PENDING_START_PING_KEY, JSON.stringify({ participantId: '2', eventId: '12', diag: {} })); M.store.set(PARAMS, JSON.stringify({ participantId: '2', eventId: '12' }));
+    ax.post = async (u, b) => { bodies.push(b); return { data: { success: true, data: { already_finished: 1 } } }; };
+    try { assert.strictEqual(await T.flushPendingStartPing(), 'sent'); } finally { ax.post = orig; }
+    assert.ok(!('finishCheck' in bodies[0]));
+  });
+  test('HomeScreen: stops quietly, says why, and leaves a refused Stop to the finish tick', async () => {
+    const s = fs.readFileSync(`${SRC}/screens/HomeScreen.tsx`, 'utf8').replace(/\r/g, '');
+    const at = s.indexOf("if (result !== 'finished' || !isGPSActiveRef.current) return;"); assert.ok(at > 0);
+    const body = s.slice(at, s.indexOf('}).catch(', at));
+    for (const accepted of [true, false]) {
+      const o = []; await new Function('result', 'isGPSActiveRef', 'addLog', 'endFinishedStartRef', 'toastSuccess', 't', 'trackingLifecycle', 'AsyncStorage', 'RACE_FINISHED_KEY', 'return (async () => {' + body + '})();')(
+        'finished', { current: true }, async () => {}, { current: async (x) => { o.push(x); return accepted; } }, (a) => o.push(a), (k) => k, { holder: () => null }, { setItem: async (k, v) => o.push([k, v]) }, 'F');
+      assert.deepStrictEqual(o, [{ raceAlreadyFinished: true, quiet: true }, accepted ? 'home:tracking.alreadyFinishedTitle' : ['F', '1']]);
+    }
+    assert.ok(/\}, \[runStopGPSTracking\]\);\n  endFinishedStartRef\.current = stopGPSTracking;/.test(s));
+  });
+  results.push(await run('8. Start after the finish'));
 
   const tot = results.reduce((a, r) => ({ pass: a.pass + r.pass, fail: a.fail + r.fail }), { pass: 0, fail: 0 });
   console.log(`\nEVENT28 TOTAL: ${tot.pass} passed, ${tot.fail} failed`);

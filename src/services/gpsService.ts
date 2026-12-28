@@ -9,6 +9,7 @@ import { API_CONFIG } from '../constants/config';
 import i18n from '../i18n'; // adjust to wherever your configured i18next instance lives
 import { trackingSafetyService } from './trackingSafetyService';
 import { isStaleSession, PREVIOUS_DAY_QUIET_MS } from './trackingSessionRules';
+import { trackingLifecycle } from './trackingLifecycle';
 
 export interface GPSPosition {
   latitude: number;
@@ -657,12 +658,34 @@ const _hydrateBufferOnce = async (): Promise<void> => {
   } catch { /* silent */ }
 };
 
+// ✅ [#LOG-ROUTINE] (2026-12-28, Bastogne) ~70 % of a device log was the engine
+// reporting every second: 238,000 "Transistor loc" and 162,000 "Throttled" lines on
+// one race day. The upload then hit the server's 512 KB cap, which drops the oldest
+// lines, and on 5 phones the start of the outage we were looking for was gone. A
+// routine line is written at most once a minute per kind; the next one says how
+// many like it were left out. Everything that explains something (sends, answers, errors,
+// queue, engine, start, stop, finish) is always written.
+const ROUTINE_LOG_EVERY_MS = 60 * 1000;
+const ROUTINE_LOG = /^(Transistor loc —|Throttled — only|Queue-throttled —|Offline \(cooldown\)|Offline \(no network\)|Skipped — backlog fix moved|Headless fix —|Headless wake \(location\)|PRESTART_SKIP — race not started)/;
+const _routineSeen = new Map<string, { at: number; left: number }>();
+// The text to log, or null when this routine line is left out.
+const _routineText = (msg: string, now: number): string | null => {
+  const kind = ROUTINE_LOG.exec(msg)?.[1];
+  if (!kind) return msg;
+  const last = _routineSeen.get(kind);
+  if (last && now >= last.at && now - last.at < ROUTINE_LOG_EVERY_MS) { last.left++; return null; }
+  _routineSeen.set(kind, { at: now, left: 0 });
+  return last && last.left > 0 ? `${msg} (+${last.left} more like this)` : msg;
+};
+
 // Exported so locationQueueService can log queue drops to the same on-device
 // panel. Imported there via require(), not import, to avoid a circular module
 // reference at load time.
 export const addLog = async (icon: string, msg: string): Promise<void> => {
+  const text = _routineText(msg, Date.now());
+  if (text === null) return;
   await _hydrateBufferOnce();
-  _logBuffer.push({ ts: Date.now(), icon, msg });
+  _logBuffer.push({ ts: Date.now(), icon, msg: text });
   _logDirty = true;
 
   // Seal the segment once it fills so the whole ride is retained on disk in
@@ -711,6 +734,7 @@ export const addLog = async (icon: string, msg: string): Promise<void> => {
 // previous session (call at session start).
 const _resetLogBuffer = async (): Promise<void> => {
   _logBuffer = [];
+  _routineSeen.clear();
   _logDirty = false;
   if (_logFlushTimer) { clearTimeout(_logFlushTimer); _logFlushTimer = null; }
   try {
@@ -795,7 +819,7 @@ const _uploadTrackingLogOnFinish = async (
     // — which is the behaviour the comment above always described but, because
     // saveTrackingLog swallowed its errors and returned void, never actually had.
     // (The claim itself is now taken right after the check above.)
-    const uploaded = await locationService.saveTrackingLog(participantId, eventId, logs, sentCount, remaining);
+    const uploaded = await locationService.saveStopLog(participantId, eventId, logs, sentCount, remaining);
     if (uploaded === false) {
       try { await AsyncStorage.removeItem(LOG_UPLOADED_KEY); } catch { /* silent */ }
       return;
@@ -2019,7 +2043,8 @@ const _enginePulse = async (via: 'fix' | 'push', srcOverride?: 'headless'): Prom
 //   4. the backlog;
 //   5. the device log (at most once per WAKE_LOG_EVERY_MS), so the review sees
 //      why the phone went quiet.
-// Never after a Stop or a finish (no session / finish flag): nothing to wake.
+// Never after a Stop or a finish (no session / finish flag): nothing to wake,
+// except a Stop log that is still waiting [#STOP-DELIVERED].
 export const TRACK_WAKE_TASK = 'livio-track-wake';
 const WAKE_LOG_EVERY_MS = 30 * 60 * 1000;
 const WAKE_LOG_AT_KEY = '@PFSLive:wakeLogAt';
@@ -2044,10 +2069,36 @@ export const isTrackWakePayload = (payload: any): boolean => {
   return false;
 };
 
+// ✅ [#STOP-DELIVERED] (2026-12-28, Bastogne) A wake push for a session that has
+// ended means the server does not know about the Stop or finish: its log never got
+// through, and until now it was retried only when Livio was opened. Send it from
+// the wake. Same lock and rules as HomeScreen's drain-pending-finish: never beside
+// a Stop, a Start or a live session.
+const _uploadPendingStop = async (): Promise<void> => {
+  if (!(await AsyncStorage.getItem(PENDING_FINISH_KEY)) || trackingLifecycle.isStarting()) return;
+  const release = trackingLifecycle.beginStop(undefined, 'logRetry');
+  if (!release) return;
+  try {
+    const pendingStr = await AsyncStorage.getItem(PENDING_FINISH_KEY);
+    if (!pendingStr || (await AsyncStorage.getItem(TRACKING_PARAMS_KEY)) !== null) return;
+    const p = JSON.parse(pendingStr);
+    if (!p?.participantId || !p?.eventId) return;
+    if (!isLogUploadTaken(await AsyncStorage.getItem(LOG_UPLOADED_KEY))) {
+      await addLog('📲', 'The server had not heard of the Stop: log sent again after its wake push');
+    }
+    const n = async (k: string) => parseInt((await AsyncStorage.getItem(k)) || '0', 10) || 0;
+    const sent = typeof p.sent === 'number' ? p.sent : Math.max(await n(BACKGROUND_SENT_COUNT_KEY), await n(FINAL_SENT_COUNT_KEY));
+    await _uploadTrackingLogOnFinish(String(p.participantId), String(p.eventId), sent);
+    if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) === '1' && (await AsyncStorage.getItem(PENDING_FINISH_KEY)) === pendingStr) {
+      await AsyncStorage.removeItem(PENDING_FINISH_KEY);
+    }
+  } finally { release(); }
+};
+
 export const wakeFromPush = async (): Promise<void> => {
   try {
     const raw = await AsyncStorage.getItem(TRACKING_PARAMS_KEY);
-    if (!raw) return;
+    if (!raw) { await _uploadPendingStop(); return; }
     if ((await AsyncStorage.getItem(RACE_FINISHED_KEY)) === '1') return;
     if (await _stopIfStale('Wake push')) return;
     await addLog('📲', `Wake push from the server (app ${AppState.currentState})`);

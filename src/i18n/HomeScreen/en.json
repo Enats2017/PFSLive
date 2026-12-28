@@ -60,6 +60,8 @@
     "stopping": "Stopping…",
     "stopInProgressTitle": "Still stopping",
     "stopInProgressBody": "Last positions still sending. Try again soon.",
+    "alreadyFinishedTitle": "You have already finished",
+    "alreadyFinishedBody": "RaceResult has your finish time, so tracking is not needed any more.",
     "previousDayStoppedTitle": "Earlier day stopped",
     "previousDayStoppedBody": "Press Start to track today's race."
   },
@@ -127,6 +129,7 @@
     "yes": "Yes, start tracking",
     "no": "Not yet",
     "keepOpen": "After you tap Start, keep Livio on screen for 5 seconds until you see \"GPS activated\". Then lock your phone and put it away.",
+    "mobileData": "Turn on mobile data. If the course crosses a border, turn on data roaming too.",
     "dontCloseIos": "Do not swipe Livio away in the app switcher — that stops tracking until you open it again.",
     "dontCloseAndroid": "Do not close Livio, and make sure your phone does not put it to sleep (battery: Unrestricted)."
   },
@@ -198,6 +201,7 @@
     "watchdogBody": "Livio has not recorded your position for 15 minutes. Tap to open Livio and resume tracking.",
     "earlyTitle": "Your race starts in 10 minutes",
     "earlyBody": "Open Livio once now so tracking is ready at the start. Then lock your phone again.",
+    "notSentYetBody": "Your race is being recorded, but Livio has not been able to send your position since the start, so your followers can't see you. Check that mobile data (and data roaming abroad) is on. Everything recorded is sent as soon as the connection is back.",
     "notSendingTitle": "Livio can't send your position",
     "notSendingBody": "Your race is being recorded, but Livio has had no internet connection for 20 minutes, so your followers can't see you. Check that mobile data (and data roaming abroad) is on. Everything recorded is sent as soon as the connection is back."
   },

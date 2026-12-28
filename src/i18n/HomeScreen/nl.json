@@ -60,6 +60,8 @@
     "stopping": "Bezig met stoppen…",
     "stopInProgressTitle": "Even geduld",
     "stopInProgressBody": "Nog bezig met versturen. Probeer zo opnieuw.",
+    "alreadyFinishedTitle": "Je bent al gefinisht",
+    "alreadyFinishedBody": "RaceResult heeft je finishtijd, dus tracking is niet meer nodig.",
     "previousDayStoppedTitle": "Eerdere dag gestopt",
     "previousDayStoppedBody": "Druk op Start voor de wedstrijd van vandaag."
   },
@@ -127,6 +129,7 @@
     "yes": "Ja, start tracking",
     "no": "Nog niet",
     "keepOpen": "Houd Livio na het tikken op Start 5 seconden op het scherm tot je \"GPS Geactiveerd\" ziet. Vergrendel daarna je telefoon en berg hem op.",
+    "mobileData": "Zet mobiele data aan. Gaat het parcours de grens over, zet dan ook dataroaming aan.",
     "dontCloseIos": "Veeg Livio niet weg in de app-switcher — dan stopt de tracking tot je de app weer opent.",
     "dontCloseAndroid": "Sluit Livio niet en zorg dat je telefoon de app niet in slaap zet (batterij: onbeperkt)."
   },
@@ -198,6 +201,7 @@
     "watchdogBody": "Livio heeft je positie al 15 minuten niet geregistreerd. Tik om Livio te openen en verder te tracken.",
     "earlyTitle": "Je wedstrijd start over 10 minuten",
     "earlyBody": "Open Livio nu één keer zodat de tracking klaar is bij de start. Vergrendel daarna je telefoon weer.",
+    "notSentYetBody": "Je wedstrijd wordt opgenomen, maar Livio heeft je positie sinds de start nog niet kunnen versturen, dus je volgers zien je niet. Controleer of mobiele data (en dataroaming in het buitenland) aan staat. Alles wat is opgenomen wordt verstuurd zodra de verbinding terug is.",
     "notSendingTitle": "Livio kan je positie niet versturen",
     "notSendingBody": "Je wedstrijd wordt opgenomen, maar Livio heeft al 20 minuten geen internetverbinding, dus je volgers zien je niet. Controleer of mobiele data (en dataroaming in het buitenland) aan staat. Alles wat is opgenomen wordt verstuurd zodra de verbinding terug is."
   },

@@ -1014,6 +1014,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     return false;
   };
 
+  // Set below, where stopGPSTracking exists (Start needs it for [#ALREADY-FINISHED]).
+  const endFinishedStartRef = useRef<(opts?: { raceAlreadyFinished?: boolean; quiet?: boolean }) => Promise<boolean>>(async () => false);
+
   const doStartGPSTracking = useCallback(async () => {
     // iOS background time for the start — taken after the last popup (see
     // gpsService.beginStartWindow), always released in finally.
@@ -1296,7 +1299,18 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         eventId: startEventId,
         startedAfterGun: raceAlreadyStarted,
         isStillTracking: () => isGPSActiveRef.current,
-      });
+      }).then(async (result) => {
+        // ✅ [#ALREADY-FINISHED] RaceResult has this runner's finish: end the
+        // session just started, with the reason instead of the usual Stop toast.
+        // A Stop that is refused leaves it to the 1 s finish tick.
+        if (result !== 'finished' || !isGPSActiveRef.current) return;
+        await addLog('🏁', 'RaceResult already has the finish: session closed right after Start');
+        if (await endFinishedStartRef.current({ raceAlreadyFinished: true, quiet: true })) {
+          toastSuccess(t('home:tracking.alreadyFinishedTitle'), t('home:tracking.alreadyFinishedBody'));
+        } else if (trackingLifecycle.holder() !== 'stop') {
+          await AsyncStorage.setItem(RACE_FINISHED_KEY, '1');
+        }
+      }).catch(() => { /* silent — the first accepted position ends it, as before */ });
 
       // ✅ Start background fetch keepalive — fires every 15s via JobScheduler.
       // Bypasses Samsung One UI Adaptive Battery throttling of GPS during walking.
@@ -1698,7 +1712,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             // the save fails so the other path can still retry.
             // A recoverable claim (gpsService LOG_CLAIM_STALE_MS): '1' only once confirmed.
             await AsyncStorage.setItem(LOG_UPLOADED_KEY, logClaimValue());
-            const uploaded = await locationService.saveTrackingLog(
+            const uploaded = await locationService.saveStopLog(
               stopParticipantId,
               stopEventId,
               logs,
@@ -1809,6 +1823,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     }
     return true;
   }, [runStopGPSTracking]);
+  endFinishedStartRef.current = stopGPSTracking;
 
   // ✅ Stop pressed BEFORE the gun → confirm first. Sep-Oct 2026: 12 runners
   // started early, stopped before the start (nothing is sent pre-gun, so it
@@ -2550,7 +2565,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               // It also ignored the return value, marking a FAILED upload as done.
               const myClaim = logClaimValue();
               await AsyncStorage.setItem(LOG_UPLOADED_KEY, myClaim);
-              const uploaded = await locationService.saveTrackingLog(pid, eid, logs, sent, remaining);
+              const uploaded = await locationService.saveStopLog(pid, eid, logs, sent, remaining);
               if (uploaded === false) {
                 // Release the claim so a later foreground retries.
                 try { await AsyncStorage.removeItem(LOG_UPLOADED_KEY); } catch { /* silent */ }
@@ -2729,6 +2744,11 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                     Android pauses it when battery use is restricted. */}
                 <Text style={[homeStyles.notifKeepOpenText, { marginTop: spacing.sm }]}>
                   {t(Platform.OS === 'ios' ? 'home:startConfirm.dontCloseIos' : 'home:startConfirm.dontCloseAndroid')}
+                </Text>
+                {/* 2026-12-28 (Bastogne): 28 phones had no internet for 20 min or
+                    more on a course that crosses the BE/LU border. */}
+                <Text style={[homeStyles.notifKeepOpenText, { marginTop: spacing.sm }]}>
+                  {t('home:startConfirm.mobileData')}
                 </Text>
               </View>
               <View style={[homeStyles.notifButtonContainer, compactPopups && homeStyles.notifButtonRowCompact]}>
