@@ -75,12 +75,32 @@ function _describeSendError(error: any): string {
   if (status) parts.push(`http ${status}`);
   if (type) parts.push(String(type));
   if (codeStr && codeStr !== String(type)) parts.push(codeStr.slice(0, 40));
+  if (error?.data?.cause) parts.push(String(error.data.cause).slice(0, 80));
   if (!parts.length) {
     const m = String(error?.message ?? '').slice(0, 60);
     parts.push(m || 'network error');
   }
   return parts.join(' ');
 }
+
+// ✅ [#DRAIN-REASON] (2026-12-28, Bastogne) Why the backlog is not going out. A
+// failed queued send only broke the loop: 2,490 "Drain stalled" lines and not one
+// said timeout, DNS, no data or a server answer. Logged when the reason changes,
+// and again every 10 min while it lasts; a delivered fix starts afresh.
+const DRAIN_REASON_REPEAT_MS = 10 * 60 * 1000;
+let _drainReason = '';
+let _drainReasonAt = 0;
+const _logDrainFailure = async (error: any): Promise<void> => {
+  try {
+    const reason = `${_describeSendError(error)} | network: ${locationQueueService.lastNetwork()}`;
+    const now = Date.now();
+    if (reason === _drainReason && now >= _drainReasonAt && now - _drainReasonAt < DRAIN_REASON_REPEAT_MS) return;
+    _drainReason = reason;
+    _drainReasonAt = now;
+    const { addLog } = require('./gpsService');
+    await addLog('🔴', `Queued fix not sent — ${reason}`);
+  } catch { /* logging must never break the drain */ }
+};
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -544,6 +564,7 @@ export const locationService = {
           if (API_CONFIG.DEBUG) {
             console.error('❌ Failed to send queued location');
           }
+          await _logDrainFailure(error);
 
           // QUEUE WEDGE GUARD.
           //
@@ -636,6 +657,7 @@ export const locationService = {
     // Delivered fixes end the drain-failure streak, whichever caller drained
     // (HomeScreen's 10 s processor too, not only gpsService's live-path drain).
     if (sentCount > 0) {
+      _drainReason = '';
       try { await AsyncStorage.removeItem(DRAIN_FAILS_KEY_LOCAL); } catch { /* silent */ }
     }
     return sentCount;

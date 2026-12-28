@@ -1056,6 +1056,9 @@ const _processLocationForSendInternal = async (
     const MAX_DRAIN_BATCHES   = 5;       // 5 × batchSize(50) = up to 250 fixes/wake
     const DRAIN_TIME_BUDGET_MS = 12000;  // stay well under the iOS wake kill timer
     let _backlogRemains = false;
+    // ✅ [#DRAIN-PROVEN] (2026-12-28, Bastogne) Did stored fixes really go out just
+    // now? The order guard below may skip the queue throttle only then.
+    let _drainProven = false;
     try {
       const { QUEUE_COUNT_KEY, locationQueueService: _lq } = require('./locationQueueService');
       const qCountStr = await AsyncStorage.getItem(QUEUE_COUNT_KEY);
@@ -1127,6 +1130,9 @@ const _processLocationForSendInternal = async (
             if (fin === '1') break;
           } catch { /* silent */ }
         }
+
+        // Another caller holds the drain: only a send accepted in the last minute counts.
+        _drainProven = totalFlushed > 0 || (drainWasBusy && _lq.sentRecently());
 
         if (totalFlushed > 0) {
           // Do NOT bump BACKGROUND_SENT_COUNT_KEY here — processQueue() already
@@ -1281,6 +1287,13 @@ const _processLocationForSendInternal = async (
         // at the interval rate, exactly like a first-fix offline queue would.
         // allowProbe:false — a probe window is not a drain (see hasNetwork).
         const online = await locationQueueService.hasNetwork({ allowProbe: false });
+        // ✅ [#DRAIN-PROVEN] (2026-12-28, Bastogne 100 km) "Online" is NetInfo's
+        // opinion. With a link but no working data every send failed, the 60 s
+        // cooldown was on, and NetInfo still said online: p11368 queued about a fix
+        // a second instead of one per interval, filled the 1500 slots and lost
+        // 111 min of its track (24 phones grew like this). So the throttle is
+        // skipped only when stored fixes really went out in this pass.
+        const draining = online && _drainProven;
 
         // ✅ Movement gate for the guard path.
         //
@@ -1318,15 +1331,6 @@ const _processLocationForSendInternal = async (
             await addLog('🚶', `Skipped — backlog fix moved only ${movedM.toFixed(1)}m (need ${needM.toFixed(1)}m)${tag}`);
             return;
           }
-
-          // Advance the anchor: this fix IS being kept, it just travels via the
-          // queue. Without this every subsequent backlog fix would compare
-          // against the same stale position and pass regardless of movement.
-          await AsyncStorage.setItem(LAST_POSITION_KEY, JSON.stringify({
-            lat: raw.latitude,
-            lon: raw.longitude,
-            acc: raw.accuracy ?? null,
-          }));
         }
 
         // Enrichment for a guard-queued fix. The main enrichment block sits after
@@ -1349,9 +1353,6 @@ const _processLocationForSendInternal = async (
                 guardElevationGain = parseFloat((raw.altitude - lastAlt).toFixed(1));
               }
             }
-            // Advance the baseline here too. Skipping it left the next non-guarded
-            // fix computing its gain against a stale altitude.
-            await AsyncStorage.setItem(LAST_ALTITUDE_KEY, String(raw.altitude));
           }
         } catch { /* silent */ }
 
@@ -1389,7 +1390,7 @@ const _processLocationForSendInternal = async (
           eventId,
           queuedAt:         new Date().toISOString(),
           retryCount:       0,
-        }, /* throttle = */ !online);
+        }, /* throttle = */ !draining);
 
         // Bypass the queue throttle ONLY while online (a real drain): throttling
         // a drained fix again just discarded it — "Queue-throttled — fix dropped"
@@ -1407,6 +1408,23 @@ const _processLocationForSendInternal = async (
         // positions. That is what the note above warns about. Spacing is already
         // enforced upstream; the queue's job here is ordering, not rate limiting.
         // Only when it really was stored — a throttle drop logged its own line.
+        if (stored) {
+          // Advance the anchor: this fix IS being kept, it just travels via the
+          // queue. Without this every subsequent backlog fix would compare
+          // against the same stale position and pass regardless of movement.
+          // Only once stored [#DRAIN-PROVEN]: a fix the queue throttle drops must
+          // not move it, or the metres up to that fix are never recorded when
+          // the runner then stands still. Same for the altitude baseline (without
+          // it the next non-guarded fix took its gain from a stale altitude).
+          await AsyncStorage.setItem(LAST_POSITION_KEY, JSON.stringify({
+            lat: raw.latitude,
+            lon: raw.longitude,
+            acc: raw.accuracy ?? null,
+          }));
+          if (raw.altitude !== null && raw.altitude !== undefined) {
+            await AsyncStorage.setItem(LAST_ALTITUDE_KEY, String(raw.altitude));
+          }
+        }
         if (stored) await addLog('📥', `Backlog present — current fix queued behind it${tag}`);
         if (stored && fixTs > 0) await _rememberFixTs(fixTs);   // [#SAME-FIX-ONCE]
       } catch { /* silent */ }
