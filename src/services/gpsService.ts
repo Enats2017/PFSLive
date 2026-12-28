@@ -666,6 +666,7 @@ const _hydrateBufferOnce = async (): Promise<void> => {
 // many like it were left out. Everything that explains something (sends, answers, errors,
 // queue, engine, start, stop, finish) is always written.
 const ROUTINE_LOG_EVERY_MS = 60 * 1000;
+const BG_FLUSH_THROTTLE_MS = 15000;   // see addLog
 const ROUTINE_LOG = /^(Transistor loc —|Throttled — only|Queue-throttled —|Offline \(cooldown\)|Offline \(no network\)|Skipped — backlog fix moved|Headless fix —|Headless wake \(location\)|PRESTART_SKIP — race not started)/;
 const _routineSeen = new Map<string, { at: number; left: number }>();
 // The text to log, or null when this routine line is left out.
@@ -683,7 +684,16 @@ const _routineText = (msg: string, now: number): string | null => {
 // reference at load time.
 export const addLog = async (icon: string, msg: string): Promise<void> => {
   const text = _routineText(msg, Date.now());
-  if (text === null) return;
+  if (text === null) {
+    // ✅ A left-out line still saves what is waiting, at the same 15 s pace: these
+    // lines are what a pocketed phone's log is written on. Without it up to a
+    // minute was lost when the OS killed Livio, and that is the part we need.
+    if (_logDirty && AppState.currentState !== 'active' && Date.now() - _lastBgFlushAt >= BG_FLUSH_THROTTLE_MS) {
+      _lastBgFlushAt = Date.now();
+      await _flushLogsNow();
+    }
+    return;
+  }
   await _hydrateBufferOnce();
   _logBuffer.push({ ts: Date.now(), icon, msg: text });
   _logDirty = true;
@@ -717,7 +727,6 @@ export const addLog = async (icon: string, msg: string): Promise<void> => {
   // the synchronous flush was added for, at ~1/15th the disk writes. Logs are NOT
   // DEBUG-gated, so TestFlight/production iOS still captures the full ride.
   if (AppState.currentState !== 'active') {
-    const BG_FLUSH_THROTTLE_MS = 15000;
     const nowMs = Date.now();
     if (nowMs - _lastBgFlushAt >= BG_FLUSH_THROTTLE_MS) {
       _lastBgFlushAt = nowMs;
@@ -820,6 +829,9 @@ const _uploadTrackingLogOnFinish = async (
     // saveTrackingLog swallowed its errors and returned void, never actually had.
     // (The claim itself is now taken right after the check above.)
     const uploaded = await locationService.saveStopLog(participantId, eventId, logs, sentCount, remaining);
+    // Not our claim any more: a new Start cleared it during the upload. A '1' written
+    // now would mark the NEW session's log as sent and it would never be uploaded.
+    if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) !== myClaim) return;
     if (uploaded === false) {
       try { await AsyncStorage.removeItem(LOG_UPLOADED_KEY); } catch { /* silent */ }
       return;
@@ -2530,6 +2542,9 @@ export const finishBackgroundStop = async (
   // 1) Kill engine + notification NOW — must not wait on the network.
   try { await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK); } catch {}
   try { await BackgroundGeolocation.stop(); _removeTransistorListeners(); } catch {}
+  // ✅ Like the live finish: before the upload (12 s + 6 s), or an app killed in it
+  // leaves "Livio stopped tracking" scheduled for a runner who has finished.
+  try { await trackingSafetyService.disarm(); } catch {}
 
   // 2) Upload (can be slow; notification is already gone).
   let sentCount = 0;

@@ -243,6 +243,16 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
     const size = Buffer.byteLength(JSON.stringify(await getFullTrackingLog()));
     assert.ok(size < 400000, `${size} bytes`);
   });
+  test('phone in a pocket: a left-out routine line still saves the lines before it within 15 s', async () => {
+    const { AppState } = require('react-native'); const was = AppState.currentState; AppState.currentState = 'background';
+    try {
+      const { addLog } = GPS(); M.clock += 60000;
+      await addLog('x', 'Transistor loc — 1'); M.clock += 1000; await addLog('x', 'Drain stalled 2× — test');
+      assert.ok(!/Drain stalled/.test(M.store.get('@PFSLive:trackingLog') || ''), 'not yet written');
+      M.clock += 16000; await addLog('x', 'Transistor loc — 2');
+      assert.ok(/Drain stalled/.test(M.store.get('@PFSLive:trackingLog') || ''), 'on disk, before the OS can kill the app');
+    } finally { AppState.currentState = was; }
+  });
   results.push(await run('4. The phone log'));
 
   // ════════════ 5. No-internet warning [#NOT-SENT-YET] ════════════
@@ -346,6 +356,15 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
     weak(); await start(); await settle(40);
     const s = stopLogs(); assert.strictEqual(s.length, 1);
     assert.deepStrictEqual([s[0].participantId, s[0].eventId, s[0].logKind], ['9', '11', undefined]); assert.ok(/^Short Stop log/.test(s[0].logs[0].msg));
+  });
+  test('a finish found in a drain: the watchdog is off before the log upload, not after it', async () => {
+    await start(); await fire(0); assert.ok(M.notif.pending.some((n) => n.identifier === 'livio-tracking-watchdog'), 'armed');
+    let armed = null; M.api.handler = (url) => { if (/save_tracking_log/.test(url) && armed === null) armed = M.notif.pending.some((n) => n.identifier === 'livio-tracking-watchdog'); return Promise.resolve({ success: true }); };
+    await GPS().finishBackgroundStop('2', '12'); assert.strictEqual(armed, false);
+  });
+  test('a new Start during the upload of an old Stop log: its own upload flag is left alone', async () => {
+    await stopped(); M.api.handler = (url) => { if (/save_tracking_log/.test(url)) M.store.delete(UP); return Promise.resolve({ success: true }); };
+    await GPS().wakeFromPush(); assert.ok(!M.store.has(UP), 'no "1" for the new session');
   });
   test('a waiting Start allows for a normal Stop: 30 s drain + 12 s + short log', async () => {
     const short = Number(/SHORT_STOP_TIMEOUT_MS = ([\d_]+)/.exec(fs.readFileSync(`${SRC}/services/locationService.ts`, 'utf8'))[1].replace(/_/g, ''));
