@@ -97,7 +97,7 @@ export const LOG_UPLOADED_KEY = '@PFSLive:logUploaded';
 // behind, every later retry read "already uploaded" and dropped the pending
 // key — the log was never sent. Now a claim is 'claim:<ms>' and only a
 // confirmed upload writes '1'. A claim older than LOG_CLAIM_STALE_MS (the
-// upload's hard timeout is 12 s) belongs to an upload that died with the app
+// upload's hard timeouts are 12 s + 6 s for a short Stop log) belongs to an upload that died with the app
 // and may be taken over.
 export const LOG_CLAIM_STALE_MS = 60 * 1000;
 export const logClaimValue = (now: number = Date.now()): string => `claim:${now}`;
@@ -1531,10 +1531,11 @@ const _processLocationForSendInternal = async (
     // ✅ Enrichment AFTER the movement gate — elevation + battery reads only run
     // for a fix we're actually going to send, not on every suppressed fire.
     let elevationGain: number | undefined;
+    let prevAltStr: string | null = null;
     if (currentAltitude !== null) {
-      const lastAltStr = await AsyncStorage.getItem(LAST_ALTITUDE_KEY);
-      if (lastAltStr) {
-        const lastAlt = parseFloat(lastAltStr);
+      prevAltStr = await AsyncStorage.getItem(LAST_ALTITUDE_KEY);
+      if (prevAltStr) {
+        const lastAlt = parseFloat(prevAltStr);
         if (!isNaN(lastAlt) && currentAltitude > lastAlt) {
           elevationGain = parseFloat((currentAltitude - lastAlt).toFixed(1));
         }
@@ -1579,11 +1580,12 @@ const _processLocationForSendInternal = async (
       }
     }
     await AsyncStorage.setItem(LAST_SENT_KEY, String(now));
-    await AsyncStorage.setItem(LAST_POSITION_KEY, JSON.stringify({
+    const committedPos = JSON.stringify({
       lat: location.latitude,
       lon: location.longitude,
       acc: raw.accuracy ?? null,
-    }));
+    });
+    await AsyncStorage.setItem(LAST_POSITION_KEY, committedPos);
     // [#SAME-FIX-ONCE] sent now, or queued by sendLocation if the post fails.
     if (fixTs > 0) await _rememberFixTs(fixTs);
 
@@ -1644,6 +1646,13 @@ const _processLocationForSendInternal = async (
 
     if (!result.success) {
       await addLog('🔴', `API rejected — ${result.message ?? 'unknown'}${tag}`);
+      // ✅ [#DRAIN-PROVEN] Neither sent nor queued: this fix exists nowhere, so the
+      // anchor and altitude go back, or a runner who now stands still has no fix here.
+      if (/^Location not queued/.test(result.message ?? '') && lastPosStr
+          && (await AsyncStorage.getItem(LAST_POSITION_KEY)) === committedPos) {
+        await AsyncStorage.setItem(LAST_POSITION_KEY, lastPosStr);
+        if (prevAltStr !== null) await AsyncStorage.setItem(LAST_ALTITUDE_KEY, prevAltStr);
+      }
       return;
     }
 
@@ -3505,7 +3514,12 @@ export const gpsService = {
           const _e = _earlierLog;
           try {
             const { locationService: _ls } = require('./locationService');
-            void Promise.resolve(_ls.saveTrackingLog(_e.participantId, _e.eventId, _e.logs, _e.sent, _e.queued)).catch(() => { /* best effort */ });
+            // ✅ Same runner and race (Stop, then Start again): 'interim', or the server
+            // takes this late log as a Stop of the session just started and sends no
+            // more wake pushes. Another race: its Stop, short when the full one fails.
+            void Promise.resolve(_e.participantId === String(participantId) && _e.eventId === String(eventId)
+              ? _ls.saveTrackingLog(_e.participantId, _e.eventId, _e.logs, _e.sent, _e.queued, 'interim')
+              : _ls.saveStopLog(_e.participantId, _e.eventId, _e.logs, _e.sent, _e.queued)).catch(() => { /* best effort */ });
           } catch { /* best effort */ }
         }
         if (API_CONFIG.DEBUG) console.log('✅ Transistor started');

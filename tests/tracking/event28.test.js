@@ -103,6 +103,14 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
     const q = getQ();
     assert.strictEqual(q.length, n + 1, 'the place is still recorded');
   });
+  test('a live send that fails and is not queued either: the anchor stays, so the place is recorded later', async () => {
+    await start(); await fire(0); const m = await runFor(120, 0); assert.strictEqual(getQ().length, 0);
+    const before = M.store.get(LASTPOS);
+    M.clock += 60000; M.api.mode = 'down'; M.store.set(LASTQ, String(M.clock - 10000)); await fire(m + 300);
+    assert.ok((await logs()).some((l) => /Location not queued/.test(l)), 'the case is hit'); assert.strictEqual(getQ().length, 0);
+    assert.strictEqual(M.store.get(LASTPOS), before);
+    M.clock += 65000; await fire(m + 301); assert.strictEqual(getQ().length, 1, 'recorded while standing there');
+  });
   results.push(await run('1. Lost positions: the queue throttle'));
 
   // ════════════ 2. Full queue [#QUEUE-THIN] ════════════
@@ -322,6 +330,21 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
     weak(); await GPS().finishBackgroundStop('2', '12');
     assert.strictEqual(stopLogs().length, 1); assert.ok(M.store.has(PEND)); assert.ok(!M.store.has(UP)); assert.ok(!M.store.has(PARAMS));
   });
+  test('Stop log still pending, then Start of the same race: sent as interim, never as a Stop of the new session', async () => {
+    await stopped(); await start(); await settle();
+    const s = stopLogs(); assert.strictEqual(s.length, 1); assert.strictEqual(s[0].logKind, 'interim');
+  });
+  test('Stop log still pending, then Start of another race on a weak network: the short Stop log goes out', async () => {
+    await stopped(); M.store.set(PEND, JSON.stringify({ participantId: '9', eventId: '11', sent: 77, queued: 0 }));
+    weak(); await start(); await settle(40);
+    const s = stopLogs(); assert.strictEqual(s.length, 1);
+    assert.deepStrictEqual([s[0].participantId, s[0].eventId, s[0].logKind], ['9', '11', undefined]); assert.ok(/^Short Stop log/.test(s[0].logs[0].msg));
+  });
+  test('a waiting Start outlasts the longest Stop: 30 s drain + 12 s + short log', async () => {
+    const short = Number(/SHORT_STOP_TIMEOUT_MS = ([\d_]+)/.exec(fs.readFileSync(`${SRC}/services/locationService.ts`, 'utf8'))[1].replace(/_/g, ''));
+    const wait = Number(/START_WAIT_FOR_STOP_MS = (\d+) \* 1000/.exec(fs.readFileSync(`${SRC}/screens/HomeScreen.tsx`, 'utf8'))[1]) * 1000;
+    assert.ok(30000 + 12000 + short + 5000 <= wait && wait < 60000, `${short} / ${wait}`);
+  });
   results.push(await run('6. The Stop reaches the server'));
 
   // ════════════ 8. Start after the finish [#ALREADY-FINISHED] ════════════
@@ -348,12 +371,13 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
   });
   test('HomeScreen: stops quietly, says why, and leaves a refused Stop to the finish tick', async () => {
     const s = fs.readFileSync(`${SRC}/screens/HomeScreen.tsx`, 'utf8').replace(/\r/g, '');
-    const at = s.indexOf("if (result !== 'finished' || !isGPSActiveRef.current) return;"); assert.ok(at > 0);
+    const at = s.indexOf("if (result !== 'finished' || !isGPSActiveRef.current || "); assert.ok(at > 0);
     const body = s.slice(at, s.indexOf('}).catch(', at));
-    for (const accepted of [true, false]) {
-      const o = []; await new Function('result', 'isGPSActiveRef', 'addLog', 'endFinishedStartRef', 'toastSuccess', 't', 'trackingLifecycle', 'AsyncStorage', 'RACE_FINISHED_KEY', 'return (async () => {' + body + '})();')(
-        'finished', { current: true }, async () => {}, { current: async (x) => { o.push(x); return accepted; } }, (a) => o.push(a), (k) => k, { holder: () => null }, { setItem: async (k, v) => o.push([k, v]) }, 'F');
-      assert.deepStrictEqual(o, [{ raceAlreadyFinished: true, quiet: true }, accepted ? 'home:tracking.alreadyFinishedTitle' : ['F', '1']]);
+    for (const [accepted, mounted, epoch] of [[true, true, 4], [false, true, 4], [true, false, 4], [true, true, 5]]) {
+      const o = []; await new Function('mountedRef', 'pingEpoch', 'result', 'isGPSActiveRef', 'addLog', 'endFinishedStartRef', 'toastSuccess', 't', 'trackingLifecycle', 'AsyncStorage', 'RACE_FINISHED_KEY', 'return (async () => {' + body + '})();')(
+        { current: mounted }, 4, 'finished', { current: true }, async () => {}, { current: async (x) => { o.push(x); return accepted; } }, (a) => o.push(a), (k) => k, { holder: () => null, startEpoch: () => epoch }, { setItem: async (k, v) => o.push([k, v]) }, 'F');
+      const stop = { raceAlreadyFinished: true, quiet: true };
+      assert.deepStrictEqual(o, epoch !== 4 ? [] : !mounted ? [['F', '1']] : [stop, accepted ? 'home:tracking.alreadyFinishedTitle' : ['F', '1']], JSON.stringify([accepted, mounted, epoch]));
     }
     assert.ok(/\}, \[runStopGPSTracking\]\);\n  endFinishedStartRef\.current = stopGPSTracking;/.test(s));
   });

@@ -3506,7 +3506,7 @@ const L = () => load('services/locationService').locationService;
       rel = lc.beginStop();
       assert.strictEqual(await lc.waitUntilFree(600), false, 'still held → gives up');
       rel();
-      assert.ok(/export const START_WAIT_FOR_STOP_MS = 50 \* 1000;/.test(H()));
+      assert.ok(/export const START_WAIT_FOR_STOP_MS = 55 \* 1000;/.test(H()));
     });
     // 7. a Stop from any screen during a start takes the engine down
     test('[#START-EPOCH] stopEpoch: bumped by every real Stop (any screen), never by the log retry; the start compares it after the engine is up', async () => {

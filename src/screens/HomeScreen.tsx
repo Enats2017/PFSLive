@@ -150,8 +150,8 @@ export const START_STUCK_MS = 60 * 1000;
 
 // ✅ How long a Start waits for a running Stop / Stop-log retry before giving
 // up with a message (2026-11-26 re-audit). A Stop drains ≤ 30 s and uploads its
-// log ≤ 12 s; stays below START_STUCK_MS so the waiting start keeps its guard.
-export const START_WAIT_FOR_STOP_MS = 50 * 1000;
+// log ≤ 12 s, then ≤ 6 s for the short one; stays below START_STUCK_MS so the waiting start keeps its guard.
+export const START_WAIT_FOR_STOP_MS = 55 * 1000;
 
 // screen_ready already logged (race key | local day) — see the effect that logs it.
 const screenReadyClaimed = new Set<string>();
@@ -1294,6 +1294,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       // to go out first, so a start that then threw still left a server start row
       // — p4537/p4807/p4826 looked "tracking" to the server with no session on
       // the phone at all.
+      const pingEpoch = trackingLifecycle.startEpoch();
       void sendTrackingStartPing({
         participantId: startParticipantId,
         eventId: startEventId,
@@ -1302,10 +1303,11 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       }).then(async (result) => {
         // ✅ [#ALREADY-FINISHED] RaceResult has this runner's finish: end the
         // session just started, with the reason instead of the usual Stop toast.
-        // A Stop that is refused leaves it to the 1 s finish tick.
-        if (result !== 'finished' || !isGPSActiveRef.current) return;
+        // A Stop that is refused leaves it to the 1 s finish tick, and so does a
+        // screen that is gone. Never for a session started after this one.
+        if (result !== 'finished' || !isGPSActiveRef.current || trackingLifecycle.startEpoch() !== pingEpoch) return;
         await addLog('🏁', 'RaceResult already has the finish: session closed right after Start');
-        if (await endFinishedStartRef.current({ raceAlreadyFinished: true, quiet: true })) {
+        if (mountedRef.current && await endFinishedStartRef.current({ raceAlreadyFinished: true, quiet: true })) {
           toastSuccess(t('home:tracking.alreadyFinishedTitle'), t('home:tracking.alreadyFinishedBody'));
         } else if (trackingLifecycle.holder() !== 'stop') {
           await AsyncStorage.setItem(RACE_FINISHED_KEY, '1');
@@ -2501,7 +2503,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
     const drainPendingFinish = async () => {
       // ✅ Never beside a running Stop (2026-11-26 review). A manual Stop marks
-      // its log pending BEFORE its drain + upload (≤ 42 s); a foreground or a
+      // its log pending BEFORE its drain + upload (≤ 48 s); a foreground or a
       // remount in that window claimed LOG_UPLOADED here and uploaded with
       // mid-drain counts — and the two read-then-write claims could both upload
       // (duplicate oc_tracking_logs_app rows). The retry takes the same lock as
