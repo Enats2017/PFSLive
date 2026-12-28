@@ -8,7 +8,8 @@ const QUEUE_STORAGE_KEY = '@PFSLive:locationQueue';
 // ✅ 1500, was 500. Offline fixes are spaced 0.75 × interval (45 s at the usual
 // 1-minute interval), so 500 held only ~6 h, and an overflow deletes the OLDEST
 // fix: a phone with data roaming off for a whole 18 h ultra (Grizzly100,
-// 2026-10-24, on the NL border) would lose the first ~11 h of its track.
+// 2026-10-24, on the NL border) would lose the first ~11 h of its track (an
+// overflow thins the queue instead since 2026-12-28 [#QUEUE-THIN]).
 // 1500 ≈ 18.75 h at ~450 B a fix ≈ 0.7 MB — below the 2000-entry orphan list
 // and inside Android's 2 MB per-value read limit. The drain reads it once a batch.
 const MAX_QUEUE_SIZE = 1500;
@@ -26,6 +27,31 @@ const TRACKING_PARAMS_KEY = '@PFSLive:trackingParams';
 const FINISH_APPROACH_KEY = '@PFSLive:finishApproach';
 const FINISH_APPROACH_INTERVAL_SEC = 5;
 const DEFAULT_INTERVAL_SEC = 30;
+
+// ✅ [#QUEUE-THIN] (2026-12-28, Bastogne) A full queue used to delete its OLDEST
+// fix, so a long outage ate the track from the start: p11368 lost 111 min in one
+// piece. Now the fix that is missed least goes: the one whose neighbours are
+// closest together in time. The whole track stays, a little coarser, in order.
+// The first THIN_KEEP_HEAD entries are never touched: a drain in progress sends
+// from the head and removes what it sent BY COUNT (removeFromQueue), so taking one
+// out there would delete an unsent fix with it. Must be >= processQueue's batch (50).
+const THIN_KEEP_HEAD = 50;
+export function thinQueue<T extends { timestamp: string }>(queue: T[], max: number): T[] {
+  const out = queue.slice();
+  const at = out.map((f) => new Date(f.timestamp).getTime());
+  while (out.length > max) {
+    let best = -1, bestGap = Infinity;
+    for (let i = THIN_KEEP_HEAD; i < out.length - 1; i++) {   // the newest stays too
+      const gap = Math.abs(at[i + 1] - at[i - 1]);
+      const g = isNaN(gap) ? -1 : gap;                        // an unreadable time goes first
+      if (g < bestGap) { bestGap = g; best = i; }
+    }
+    if (best < 0) best = 0;   // only for a max below THIN_KEEP_HEAD + 2, which nobody uses
+    out.splice(best, 1);
+    at.splice(best, 1);
+  }
+  return out;
+}
 
 export interface QueuedLocation extends LocationData {
   participantId: string;
@@ -83,11 +109,22 @@ const TRUST_AFTER_SUCCESS_MS = 60000;
 let _probeWindowUntil = 0;
 let _lastProbeOpenedAt = 0;
 let _trustedOnlineUntil = 0;
+let _lastNetwork = 'unknown';
 
 export const locationQueueService = {
   /** Called by locationService after the API ACCEPTED a fix — proof of network. */
   markSendSucceeded(): void {
     _trustedOnlineUntil = Date.now() + TRUST_AFTER_SUCCESS_MS;
+  },
+
+  /** Did the API accept a fix in the last minute? NetInfo is not asked. */
+  sentRecently(): boolean {
+    return Date.now() < _trustedOnlineUntil;
+  },
+
+  /** The network as NetInfo last described it, for log lines ("cellular 4g"). */
+  lastNetwork(): string {
+    return _lastNetwork;
   },
 
   /**
@@ -119,6 +156,8 @@ export const locationQueueService = {
       // off cannot be told from the log. A truly dead link fails the probe at once
       // (no route), so the cost is one instant failure per 30 s.
       const noRadio = state.isConnected === false;
+      _lastNetwork = [state.type ?? 'unknown', (state.details as any)?.cellularGeneration,
+        state.isInternetReachable === false ? 'unreachable' : null].filter(Boolean).join(' ');
 
       // ✅ isInternetReachable can be null on Android while still determining.
       // Treat null as true (optimistic) — better to attempt a send and fail
@@ -198,25 +237,25 @@ export const locationQueueService = {
         }
       }
 
-      const queue = await this.getQueue();
+      let queue = await this.getQueue();
 
       if (queue.length >= MAX_QUEUE_SIZE) {
         if (API_CONFIG.DEBUG) {
-          console.warn('⚠️ Queue is full, removing oldest location');
+          console.warn('⚠️ Queue is full, thinning it');
         }
-        // Overflow DELETES the runner's oldest unsent fix. The console.warn above
+        // Overflow costs one stored fix [#QUEUE-THIN]. The console.warn above
         // is DEBUG-gated and Metro strips console.* from release builds, so in a
         // real race this happened with no trace whatsoever. At the 30s interval
         // the 1500-slot buffer is ~12h (was 500 = ~4h); at the 5s finish-approach interval it is
         // only ~1.5 hours, so this is reachable on a long outage near the line.
         try {
           const { addLog } = require('./gpsService');
-          await addLog('🗑️', `Queue FULL (${MAX_QUEUE_SIZE}) — oldest fix discarded to make room`);
+          await addLog('🗑️', `Queue FULL (${MAX_QUEUE_SIZE}) — thinned by one fix to make room`);
         } catch { /* silent */ }
-        queue.shift();
+        queue = thinQueue(queue.concat(location), MAX_QUEUE_SIZE);
+      } else {
+        queue.push(location);
       }
-
-      queue.push(location);
       await AsyncStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
       await AsyncStorage.setItem(QUEUE_COUNT_KEY, String(queue.length));
       // ✅ A live fix queued after 30 min without any send or queued fix ends a
@@ -376,7 +415,7 @@ export const locationQueueService = {
       mine.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
       const others = queue.filter((f) => !isMine(f));
       await this.setOrphans(orphans.filter((f) => !isMine(f)).concat(others).slice(-MAX_ORPHANS));
-      const kept = mine.slice(-MAX_QUEUE_SIZE);
+      const kept = thinQueue(mine, MAX_QUEUE_SIZE);
       await AsyncStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(kept));
       await AsyncStorage.setItem(QUEUE_COUNT_KEY, String(kept.length));
       return others.length;

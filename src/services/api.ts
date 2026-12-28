@@ -244,7 +244,13 @@ class ApiClient {
         error.code === "ECONNABORTED" ||
         error.code === "ETIMEDOUT"
       ) {
-        return new AppError("network", "network_error");
+        // Why, for the tracking log only [#DRAIN-REASON]: a timeout, a DNS failure and
+        // no link all look the same to the screens. RN may keep the OS's own text
+        // ("Unable to resolve host ...") on the request.
+        const osText = typeof error.request?._response === "string" ? error.request._response : "";
+        return new AppError("network", "network_error", {
+          cause: [error.code, osText.slice(0, 60)].filter(Boolean).join(" ") || error.message,
+        });
       }
 
       // ✅ An expired or rejected token must never look like "no data".

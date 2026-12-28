@@ -19,6 +19,7 @@
     "test:free-tracking-status": "tsc src/screens/EventDetails/freeTrackingStatus.ts src/screens/EventDetails/freeTrackingStatus.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --resolveJsonModule --outDir .cardtest && node .cardtest/screens/EventDetails/freeTrackingStatus.test.js",
     "test:all": "node scripts/run-tests.mjs",
     "test:tracking": "node tests/tracking/app.test.js",
+    "test:event28": "node tests/tracking/event28.test.js",
     "test:growth": "node tests/growth/app.test.js",
     "test:activation": "tsc src/screens/ProfileScreen/activationCard.ts src/screens/ProfileScreen/activationCard.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .cardtest && node .cardtest/screens/ProfileScreen/activationCard.test.js",
     "test:distance-button": "tsc src/screens/FollowerDetailsList/distanceButton.ts src/screens/FollowerDetailsList/distanceButton.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .cardtest && node .cardtest/screens/FollowerDetailsList/distanceButton.test.js",

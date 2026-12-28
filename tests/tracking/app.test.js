@@ -1976,13 +1976,13 @@ const L = () => load('services/locationService').locationService;
     assert.strictEqual(kept[0].timestamp, fix(2, 20, 1440).timestamp, 'the race start is still there');
     assert.strictEqual(M.store.get(QCK), '1440');
   });
-  test('Grizzly100: past 1500 the OLDEST fix still makes room (cap kept, newest last)', async () => {
+  test('Grizzly100: past 1500 one fix makes room, never the first of the race (cap kept, newest last) [#QUEUE-THIN]', async () => {
     setQ(Array.from({ length: 1500 }, (_, i) => fix(2, 20, 2000 - i)));
     const { locationQueueService: q } = Q();
     await q.addToQueue(fix(2, 20, 0), false);
     const kept = getQ();
     assert.strictEqual(kept.length, 1500);
-    assert.strictEqual(kept[0].timestamp, fix(2, 20, 1999).timestamp);
+    assert.strictEqual(kept[0].timestamp, fix(2, 20, 2000).timestamp);
     assert.strictEqual(kept[kept.length - 1].timestamp, fix(2, 20, 0).timestamp);
   });
   test('Grizzly100: once the 40 log segments are full, a backgrounded app writes the log at most once per 15 s (was: every entry)', async () => {
@@ -2375,21 +2375,21 @@ const L = () => load('services/locationService').locationService;
     assert.strictEqual(w(0, now - 60 * 60000, null, null, now), false, 'nothing queued (standing still) → never');
     assert.strictEqual(w(5, now - 19 * 60000, null, null, now), false, '19 min since the last send');
     assert.strictEqual(w(5, now - 20 * 60000, null, null, now), true, '20 min since the last send');
-    assert.strictEqual(w(5, null, now - 20 * 60000, null, now), true, 'never sent: from the first sign of life (bib 1269)');
-    assert.strictEqual(w(5, null, now - 19 * 60000, null, now), false);
+    assert.strictEqual(w(5, null, now - 8 * 60000, null, now), true, 'never sent: 8 min from the first sign of life [#NOT-SENT-YET]');
+    assert.strictEqual(w(5, null, now - 7 * 60000, null, now), false);
     assert.strictEqual(w(5, null, null, null, now), false, 'no sign of life recorded → no clock');
     assert.strictEqual(w(5, now - 30 * 60000, null, String(now - 30 * 60000), now), false, 'already warned for this outage');
     assert.strictEqual(w(5, null, now - 30 * 60000, '0', now), false, 'already warned (nothing ever sent)');
     assert.strictEqual(w(5, now - 25 * 60000, null, String(now - 90 * 60000), now), true, 'a send since the last warning = a new outage');
   });
-  test('bib 1269: no data from the gun → one notification ~20 min after the first sign of life, not repeated for an hour', async () => {
+  test('bib 1269: no data from the gun → one notification ~8 min after the first sign of life, not repeated for an hour', async () => {
     await startSession('2', '20', new Date(M.clock - 60000).toISOString());
     offline();
-    await minutes(18);
+    await minutes(7);
     assert.ok(qCount() > 0, 'fixes are queued');
-    assert.strictEqual(shows(), 0, 'not yet at 18 min');
+    assert.strictEqual(shows(), 0, 'not yet at 7 min');
     await minutes(3);
-    assert.strictEqual(shows(), 1, 'shown once by 21 min');
+    assert.strictEqual(shows(), 1, 'shown once by 10 min');
     const n = pending(NS);
     assert.strictEqual(n.trigger, null, 'shown now (a local notification needs no network)');
     assert.deepStrictEqual(n.content.data, { type: 'tracking_check' }, 'a tap only opens Livio');
@@ -2492,7 +2492,7 @@ const L = () => load('services/locationService').locationService;
   });
   test('only the not-sending notification failing → marked once, not retried every minute', async () => {
     await startSession('2', '20', new Date(M.clock - 60000).toISOString());
-    offline(); await minutes(18);
+    offline(); await minutes(6);
     const N = require('expo-notifications'); const orig = N.scheduleNotificationAsync; let tries = 0;
     N.scheduleNotificationAsync = async (req) => { if (req.identifier === NS) { tries++; throw new Error('unsupported'); } return orig(req); };
     try { await minutes(10); } finally { N.scheduleNotificationAsync = orig; }
@@ -3375,7 +3375,7 @@ const L = () => load('services/locationService').locationService;
       const iTear = fn.indexOf('try { await gpsWatchRef.current.remove(); } catch { /* silent */ }');
       const iPend = fn.indexOf('await AsyncStorage.setItem(PENDING_FINISH_KEY, JSON.stringify({ participantId: stopParticipantId, eventId: stopEventId }));');
       const iDrain = fn.indexOf('await locationService.drainForStop(stopParticipantId, stopEventId)');
-      const iSave = fn.indexOf('await locationService.saveTrackingLog(');
+      const iSave = fn.indexOf('await locationService.saveStopLog(');
       const iClear = fn.search(/if \(logSettled\) \{\s*await AsyncStorage\.removeItem\(PENDING_FINISH_KEY\);/);
       assert.ok(at > 0 && iTear > 0 && iPend > iTear && iDrain > iPend && iSave > iDrain && iClear > iSave, 'teardown → pending → drain → upload → clear');
       assert.ok(/if \(uploaded === false\) \{\n\s*logSettled = false;/.test(fn), 'failed upload keeps it pending');
@@ -3550,7 +3550,7 @@ const L = () => load('services/locationService').locationService;
       rel = lc.beginStop();
       assert.strictEqual(await lc.waitUntilFree(600), false, 'still held → gives up');
       rel();
-      assert.ok(/export const START_WAIT_FOR_STOP_MS = 50 \* 1000;/.test(H()));
+      assert.ok(/export const START_WAIT_FOR_STOP_MS = 55 \* 1000;/.test(H()));
     });
     // 7. a Stop from any screen during a start takes the engine down
     test('[#START-EPOCH] stopEpoch: bumped by every real Stop (any screen), never by the log retry; the start compares it after the engine is up', async () => {
@@ -3744,7 +3744,7 @@ const L = () => load('services/locationService').locationService;
       assert.ok(s.includes('if (!isLogUploadTaken(alreadyUploaded)) {'), 'Stop: stale claim → upload');
       const at = s.indexOf('const drainPendingFinish = async () => {');
       const fn = s.slice(at, s.indexOf('drainPendingFinish();', at));
-      assert.ok(fn.includes("if (uploadedState !== '1' && isLogUploadTaken(uploadedState)) return;"), 'fresh claim → leave the pending key');
+      assert.ok(/if \(uploadedState !== '1' && isLogUploadTaken\(uploadedState\)\) \{\n(\s*\/\/[^\n]*\n)+\s*if \(!cancelled && !retryTimer\) retryTimer = setTimeout\(drainPendingFinish, LOG_CLAIM_STALE_MS \+ 1000\);\n\s*return;\n/.test(fn), 'fresh claim → leave the pending key, look once more when it is stale');
       assert.ok(fn.includes('const sent = keptSent ?? Math.max('), 'kept counts (old code: totalSent 0)');
       assert.strictEqual((s.match(/await AsyncStorage\.setItem\(LOG_UPLOADED_KEY, '1'\);/g) || []).length, 2, '"1" only after a confirmed upload (Stop + retry)');
       assert.ok(!/setItem\(LOG_UPLOADED_KEY, '1'\);\n\s*const uploaded/.test(s), 'no "1" before the network call');
@@ -3783,7 +3783,7 @@ const L = () => load('services/locationService').locationService;
         'locationQueueService', 'BACKGROUND_SENT_COUNT_KEY', 'FINAL_SENT_COUNT_KEY', 'logClaimValue', 'locationService', 'clearUploadedTrackingLog', 'return (async () => {' + body + '\n})();')(
         AS, 'P', lc, false, async () => false, 'U', g.isLogUploadTaken, async () => [{ ts: 1, icon: 'x', msg: 'old log' }],
         { getQueueSize: async () => 0 }, 'S', 'F', g.logClaimValue,
-        { saveTrackingLog: async (...a) => { uploads.push(a); if (startDuringUpload) { store.delete('P'); store.delete('U'); } return true; } }, async () => {});
+        { saveStopLog: async (...a) => { uploads.push(a); if (startDuringUpload) { store.delete('P'); store.delete('U'); } return true; } }, async () => {});
       lc.startingRef.current = false;
       return { uploads, logUploaded: store.get('U') || null, pending: store.get('P') || null, locked: lc.isStopping() };
     };
@@ -3914,7 +3914,7 @@ const L = () => load('services/locationService').locationService;
       const iCheck = fn.indexOf('if (isLogUploadTaken(await AsyncStorage.getItem(LOG_UPLOADED_KEY))) return;');
       const iClaim = fn.indexOf('await AsyncStorage.setItem(LOG_UPLOADED_KEY, myClaim);');
       const iFlush = fn.indexOf('await _flushLogsNow();');
-      const iUp = fn.indexOf('await locationService.saveTrackingLog(');
+      const iUp = fn.indexOf('await locationService.saveStopLog(');
       assert.ok(iCheck > 0 && iClaim > iCheck && iFlush > iClaim && iUp > iFlush, 'check → claim → flush/read → upload');
       // behaviour: nothing to send → the claim is given back
       M.store.set(PARAMS, JSON.stringify({ participantId: '2', eventId: '12' }));

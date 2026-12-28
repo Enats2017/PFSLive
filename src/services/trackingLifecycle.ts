@@ -24,8 +24,8 @@
 // the new HomeScreen showed Start over a running engine.
 
 // A Stop still "running" after this is hung (an await that never settles):
-// it no longer blocks Start / Stop. drainForStop (30 s) + the log upload (12 s
-// hard timeout) + teardown stay well inside it.
+// it no longer blocks Start / Stop. drainForStop (30 s) + the log upload (12 s,
+// then 6 s for the short one) + teardown stay well inside it.
 export const STOP_STUCK_MS = 120 * 1000;
 
 let _stoppingAt = 0;
@@ -37,8 +37,8 @@ let _claimedAt = 0;
 export const STOP_HARD_MAX_MS = 10 * 60 * 1000;
 let _claim = 0;
 // Who holds the lock: a real Stop, or HomeScreen's retry of an earlier Stop /
-// finish log upload (drain-pending-finish). The retry is short (one upload,
-// 12 s hard timeout) and must never cost a Stop or a Start (2026-11-26 re-audit:
+// finish log upload (drain-pending-finish). The retry is short (one Stop
+// upload, at most 12 s + 6 s) and must never cost a Stop or a Start (2026-11-26 re-audit:
 // the finish Stop was REFUSED while the retry held the lock and the finish flag
 // was lost — "Tracking active" over a stopped engine).
 export type LockHolder = 'stop' | 'logRetry';
