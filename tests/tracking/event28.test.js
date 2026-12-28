@@ -347,7 +347,7 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
     const s = stopLogs(); assert.strictEqual(s.length, 1);
     assert.deepStrictEqual([s[0].participantId, s[0].eventId, s[0].logKind], ['9', '11', undefined]); assert.ok(/^Short Stop log/.test(s[0].logs[0].msg));
   });
-  test('a waiting Start outlasts the longest Stop: 30 s drain + 12 s + short log', async () => {
+  test('a waiting Start allows for a normal Stop: 30 s drain + 12 s + short log', async () => {
     const short = Number(/SHORT_STOP_TIMEOUT_MS = ([\d_]+)/.exec(fs.readFileSync(`${SRC}/services/locationService.ts`, 'utf8'))[1].replace(/_/g, ''));
     const wait = Number(/START_WAIT_FOR_STOP_MS = (\d+) \* 1000/.exec(fs.readFileSync(`${SRC}/screens/HomeScreen.tsx`, 'utf8'))[1]) * 1000;
     assert.ok(30000 + 12000 + short + 5000 <= wait && wait < 60000, `${short} / ${wait}`);
@@ -378,13 +378,13 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
   });
   test('HomeScreen: stops quietly, says why, and leaves a refused Stop to the finish tick', async () => {
     const s = fs.readFileSync(`${SRC}/screens/HomeScreen.tsx`, 'utf8').replace(/\r/g, '');
-    const at = s.indexOf("if (result !== 'finished' || !isGPSActiveRef.current || "); assert.ok(at > 0);
+    const at = s.indexOf("if (result !== 'finished' || !isGPSActiveRef.current\n"); assert.ok(at > 0);
     const body = s.slice(at, s.indexOf('}).catch(', at));
-    for (const [accepted, mounted, epoch] of [[true, true, 4], [false, true, 4], [true, false, 4], [true, true, 5]]) {
+    for (const [accepted, mounted, epoch, stops = 7] of [[true, true, 4], [false, true, 4], [true, false, 4], [true, true, 5], [true, true, 4, 8], [true, false, 4, 8]]) {
       const o = []; await new Function('mountedRef', 'pingEpoch', 'result', 'isGPSActiveRef', 'addLog', 'endFinishedStartRef', 'toastSuccess', 't', 'trackingLifecycle', 'AsyncStorage', 'RACE_FINISHED_KEY', 'return (async () => {' + body + '})();')(
-        { current: mounted }, 4, 'finished', { current: true }, async () => {}, { current: async (x) => { o.push(x); return accepted; } }, (a) => o.push(a), (k) => k, { holder: () => null, startEpoch: () => epoch }, { setItem: async (k, v) => o.push([k, v]) }, 'F');
+        { current: mounted }, '4/7', 'finished', { current: true }, async () => {}, { current: async (x) => { o.push(x); return accepted; } }, (a) => o.push(a), (k) => k, { holder: () => null, startEpoch: () => epoch, stopEpoch: () => stops }, { setItem: async (k, v) => o.push([k, v]) }, 'F');
       const stop = { raceAlreadyFinished: true, quiet: true };
-      assert.deepStrictEqual(o, epoch !== 4 ? [] : !mounted ? [['F', '1']] : [stop, accepted ? 'home:tracking.alreadyFinishedTitle' : ['F', '1']], JSON.stringify([accepted, mounted, epoch]));
+      assert.deepStrictEqual(o, epoch !== 4 || stops !== 7 ? [] : !mounted ? [['F', '1']] : [stop, accepted ? 'home:tracking.alreadyFinishedTitle' : ['F', '1']], JSON.stringify([accepted, mounted, epoch, stops]));
     }
     assert.ok(/\}, \[runStopGPSTracking\]\);\n  endFinishedStartRef\.current = stopGPSTracking;/.test(s));
   });

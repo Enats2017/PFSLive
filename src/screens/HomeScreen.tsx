@@ -1294,7 +1294,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       // to go out first, so a start that then threw still left a server start row
       // — p4537/p4807/p4826 looked "tracking" to the server with no session on
       // the phone at all.
-      const pingEpoch = trackingLifecycle.startEpoch();
+      const pingEpoch = `${trackingLifecycle.startEpoch()}/${trackingLifecycle.stopEpoch()}`;
       void sendTrackingStartPing({
         participantId: startParticipantId,
         eventId: startEventId,
@@ -1304,8 +1304,10 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         // ✅ [#ALREADY-FINISHED] RaceResult has this runner's finish: end the
         // session just started, with the reason instead of the usual Stop toast.
         // A Stop that is refused leaves it to the 1 s finish tick, and so does a
-        // screen that is gone. Never for a session started after this one.
-        if (result !== 'finished' || !isGPSActiveRef.current || trackingLifecycle.startEpoch() !== pingEpoch) return;
+        // screen that is gone. Never once this session was stopped or another one
+        // started: the flag would then end the NEXT Start.
+        if (result !== 'finished' || !isGPSActiveRef.current
+            || `${trackingLifecycle.startEpoch()}/${trackingLifecycle.stopEpoch()}` !== pingEpoch) return;
         await addLog('🏁', 'RaceResult already has the finish: session closed right after Start');
         if (mountedRef.current && await endFinishedStartRef.current({ raceAlreadyFinished: true, quiet: true })) {
           toastSuccess(t('home:tracking.alreadyFinishedTitle'), t('home:tracking.alreadyFinishedBody'));
