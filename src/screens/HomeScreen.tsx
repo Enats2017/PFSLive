@@ -33,7 +33,7 @@ import {
   isTracking, getTrackingParams, stopWatching, attachUi, detachUi, rehydrateTracking,
   LOG_UPLOADED_KEY, getFullTrackingLog,PENDING_FINISH_KEY, FINAL_SENT_COUNT_KEY,
   GPS_HEALTH_KEY, maybeUploadInterimLog, START_BACKGROUNDED_CODE, addLog, getSessionActivity,
-  isLogUploadTaken, logClaimValue,
+  isLogUploadTaken, logClaimValue, LOG_CLAIM_STALE_MS,
 } from '../services/gpsService';
 import { isStaleSession, computeRaceStartTime, shouldResumePendingStart, isPreviousDaySession } from '../services/trackingSessionRules';
 import { trackingLifecycle, STOP_STUCK_MS } from '../services/trackingLifecycle';
@@ -150,8 +150,8 @@ export const START_STUCK_MS = 60 * 1000;
 
 // ✅ How long a Start waits for a running Stop / Stop-log retry before giving
 // up with a message (2026-11-26 re-audit). A Stop drains ≤ 30 s and uploads its
-// log ≤ 12 s; stays below START_STUCK_MS so the waiting start keeps its guard.
-export const START_WAIT_FOR_STOP_MS = 50 * 1000;
+// log ≤ 12 s, then ≤ 6 s for the short one; stays below START_STUCK_MS so the waiting start keeps its guard.
+export const START_WAIT_FOR_STOP_MS = 55 * 1000;
 
 // screen_ready already logged (race key | local day) — see the effect that logs it.
 const screenReadyClaimed = new Set<string>();
@@ -1014,6 +1014,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     return false;
   };
 
+  // Set below, where stopGPSTracking exists (Start needs it for [#ALREADY-FINISHED]).
+  const endFinishedStartRef = useRef<(opts?: { raceAlreadyFinished?: boolean; quiet?: boolean }) => Promise<boolean>>(async () => false);
+
   const doStartGPSTracking = useCallback(async () => {
     // iOS background time for the start — taken after the last popup (see
     // gpsService.beginStartWindow), always released in finally.
@@ -1291,12 +1294,27 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       // to go out first, so a start that then threw still left a server start row
       // — p4537/p4807/p4826 looked "tracking" to the server with no session on
       // the phone at all.
+      const pingEpoch = `${trackingLifecycle.startEpoch()}/${trackingLifecycle.stopEpoch()}`;
       void sendTrackingStartPing({
         participantId: startParticipantId,
         eventId: startEventId,
         startedAfterGun: raceAlreadyStarted,
         isStillTracking: () => isGPSActiveRef.current,
-      });
+      }).then(async (result) => {
+        // ✅ [#ALREADY-FINISHED] RaceResult has this runner's finish: end the
+        // session just started, with the reason instead of the usual Stop toast.
+        // A Stop that is refused leaves it to the 1 s finish tick, and so does a
+        // screen that is gone. Never once this session was stopped or another one
+        // started: the flag would then end the NEXT Start.
+        if (result !== 'finished' || !isGPSActiveRef.current
+            || `${trackingLifecycle.startEpoch()}/${trackingLifecycle.stopEpoch()}` !== pingEpoch) return;
+        await addLog('🏁', 'RaceResult already has the finish: session closed right after Start');
+        if (mountedRef.current && await endFinishedStartRef.current({ raceAlreadyFinished: true, quiet: true })) {
+          toastSuccess(t('home:tracking.alreadyFinishedTitle'), t('home:tracking.alreadyFinishedBody'));
+        } else if (trackingLifecycle.holder() !== 'stop') {
+          await AsyncStorage.setItem(RACE_FINISHED_KEY, '1');
+        }
+      }).catch(() => { /* silent — the first accepted position ends it, as before */ });
 
       // ✅ Start background fetch keepalive — fires every 15s via JobScheduler.
       // Bypasses Samsung One UI Adaptive Battery throttling of GPS during walking.
@@ -1698,7 +1716,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             // the save fails so the other path can still retry.
             // A recoverable claim (gpsService LOG_CLAIM_STALE_MS): '1' only once confirmed.
             await AsyncStorage.setItem(LOG_UPLOADED_KEY, logClaimValue());
-            const uploaded = await locationService.saveTrackingLog(
+            const uploaded = await locationService.saveStopLog(
               stopParticipantId,
               stopEventId,
               logs,
@@ -1809,6 +1827,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     }
     return true;
   }, [runStopGPSTracking]);
+  endFinishedStartRef.current = stopGPSTracking;
 
   // ✅ Stop pressed BEFORE the gun → confirm first. Sep-Oct 2026: 12 runners
   // started early, stopped before the start (nothing is sent pre-gun, so it
@@ -2483,10 +2502,11 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   // survives teardown (unlike component state, empty on cold start).
   useEffect(() => {
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     const drainPendingFinish = async () => {
       // ✅ Never beside a running Stop (2026-11-26 review). A manual Stop marks
-      // its log pending BEFORE its drain + upload (≤ 42 s); a foreground or a
+      // its log pending BEFORE its drain + upload (≤ 48 s); a foreground or a
       // remount in that window claimed LOG_UPLOADED here and uploaded with
       // mid-drain counts — and the two read-then-write claims could both upload
       // (duplicate oc_tracking_logs_app rows). The retry takes the same lock as
@@ -2515,7 +2535,14 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         // upload still running elsewhere (leave the pending key, retry later); a
         // stale claim = an upload that died with the app — taken over.
         const uploadedState = await AsyncStorage.getItem(LOG_UPLOADED_KEY);
-        if (uploadedState !== '1' && isLogUploadTaken(uploadedState)) return;
+        if (uploadedState !== '1' && isLogUploadTaken(uploadedState)) {
+          // ✅ Look again once that claim is stale (phone test 2026-12-28): Stop, app
+          // closed during the upload, reopened within the minute and left open — the
+          // Stop then reached the server only at the next foreground.
+          // Once per screen: every foreground looks again anyway.
+          if (!cancelled && !retryTimer) retryTimer = setTimeout(drainPendingFinish, LOG_CLAIM_STALE_MS + 1000);
+          return;
+        }
         const alreadyUploaded = uploadedState === '1';
         if (!alreadyUploaded) {
           let pid = '', eid = '';
@@ -2550,7 +2577,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               // It also ignored the return value, marking a FAILED upload as done.
               const myClaim = logClaimValue();
               await AsyncStorage.setItem(LOG_UPLOADED_KEY, myClaim);
-              const uploaded = await locationService.saveTrackingLog(pid, eid, logs, sent, remaining);
+              const uploaded = await locationService.saveStopLog(pid, eid, logs, sent, remaining);
               if (uploaded === false) {
                 // Release the claim so a later foreground retries.
                 try { await AsyncStorage.removeItem(LOG_UPLOADED_KEY); } catch { /* silent */ }
@@ -2584,7 +2611,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') drainPendingFinish();
     });
-    return () => { cancelled = true; sub.remove(); };
+    return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); sub.remove(); };
   }, []);
 
   // ✅ Upload leftover fixes from ended sessions on mount and every foreground.
@@ -2729,6 +2756,11 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                     Android pauses it when battery use is restricted. */}
                 <Text style={[homeStyles.notifKeepOpenText, { marginTop: spacing.sm }]}>
                   {t(Platform.OS === 'ios' ? 'home:startConfirm.dontCloseIos' : 'home:startConfirm.dontCloseAndroid')}
+                </Text>
+                {/* 2026-12-28 (Bastogne): 28 phones had no internet for 20 min or
+                    more on a course that crosses the BE/LU border. */}
+                <Text style={[homeStyles.notifKeepOpenText, { marginTop: spacing.sm }]}>
+                  {t('home:startConfirm.mobileData')}
                 </Text>
               </View>
               <View style={[homeStyles.notifButtonContainer, compactPopups && homeStyles.notifButtonRowCompact]}>

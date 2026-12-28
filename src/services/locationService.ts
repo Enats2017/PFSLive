@@ -75,12 +75,39 @@ function _describeSendError(error: any): string {
   if (status) parts.push(`http ${status}`);
   if (type) parts.push(String(type));
   if (codeStr && codeStr !== String(type)) parts.push(codeStr.slice(0, 40));
+  if (error?.data?.cause) parts.push(String(error.data.cause).slice(0, 80));
   if (!parts.length) {
     const m = String(error?.message ?? '').slice(0, 60);
     parts.push(m || 'network error');
   }
   return parts.join(' ');
 }
+
+// [#STOP-DELIVERED] see saveStopLog. 12 s for the full log + 6 s for the short one
+// stay inside trackingLifecycle's LOG_RETRY_WAIT_MS (20 s): a Start or Stop waiting
+// for the retry still gets its turn.
+const SHORT_STOP_KEY = '@PFSLive:shortStopSent';
+const SHORT_STOP_LINES = 150;
+const SHORT_STOP_TIMEOUT_MS = 6000;
+
+// ✅ [#DRAIN-REASON] (2026-12-28, Bastogne) Why the backlog is not going out. A
+// failed queued send only broke the loop: 2,490 "Drain stalled" lines and not one
+// said timeout, DNS, no data or a server answer. Logged when the reason changes,
+// and again every 10 min while it lasts; a delivered fix starts afresh.
+const DRAIN_REASON_REPEAT_MS = 10 * 60 * 1000;
+let _drainReason = '';
+let _drainReasonAt = 0;
+const _logDrainFailure = async (error: any): Promise<void> => {
+  try {
+    const reason = `${_describeSendError(error)} | network: ${locationQueueService.lastNetwork()}`;
+    const now = Date.now();
+    if (reason === _drainReason && now >= _drainReasonAt && now - _drainReasonAt < DRAIN_REASON_REPEAT_MS) return;
+    _drainReason = reason;
+    _drainReasonAt = now;
+    const { addLog } = require('./gpsService');
+    await addLog('🔴', `Queued fix not sent — ${reason}`);
+  } catch { /* logging must never break the drain */ }
+};
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -544,6 +571,7 @@ export const locationService = {
           if (API_CONFIG.DEBUG) {
             console.error('❌ Failed to send queued location');
           }
+          await _logDrainFailure(error);
 
           // QUEUE WEDGE GUARD.
           //
@@ -636,6 +664,7 @@ export const locationService = {
     // Delivered fixes end the drain-failure streak, whichever caller drained
     // (HomeScreen's 10 s processor too, not only gpsService's live-path drain).
     if (sentCount > 0) {
+      _drainReason = '';
       try { await AsyncStorage.removeItem(DRAIN_FAILS_KEY_LOCAL); } catch { /* silent */ }
     }
     return sentCount;
@@ -803,6 +832,7 @@ export const locationService = {
     // upload silenced every later watch push for that runner (p9942, Terhills).
     // Left out for a Stop / finish. Builds without it are recognised by content.
     logKind?: 'wake' | 'interim',
+    timeoutMs: number = 12000,
     // Returns TRUE only on a confirmed save. It used to return void and swallow
     // every failure, so callers set their "already uploaded" flag even when the
     // upload had failed — the documented retry could never happen and the log was
@@ -822,8 +852,8 @@ export const locationService = {
           // App version + OTA update id appended: "ios 26.6" alone could never tie
           // a failing session to the build (or eas update) it was running.
           deviceInfo: `${Platform.OS} ${Platform.Version} app:${Application.nativeApplicationVersion ?? '?'} upd:${(Updates.updateId ?? 'embedded').slice(0, 8)}`,
-        }, { headers, timeout: 10000 }),
-        12000,
+        }, { headers, timeout: timeoutMs - 2000 }),
+        timeoutMs,
         'saveTrackingLog'
       );
       if (API_CONFIG.DEBUG) console.log('✅ Tracking log saved to server');
@@ -834,6 +864,29 @@ export const locationService = {
       // needs to know so it can release its claim and let the other path retry.
       return false;
     }
+  },
+
+  // ✅ [#STOP-DELIVERED] (2026-12-28, Bastogne p11714) The log of a Stop or a finish.
+  // The server learns of a Stop only from this upload. A full day's log (up to
+  // 512 KB) does not get through a weak mobile link in time: the Stop of p11714
+  // arrived 71 min late, with six pushes to a runner who had stopped. So when the
+  // full log fails, its last lines (~15 KB, they hold the Stop) go out once.
+  // TRUE = the full log is saved. After a short one the answer stays false: the
+  // callers keep the log and send all of it later.
+  async saveStopLog(participantId: string, eventId: string, logs: TrackingLogEntry[], totalSent: number, totalQueued: number): Promise<boolean> {
+    if (await this.saveTrackingLog(participantId, eventId, logs, totalSent, totalQueued)) return true;
+    try {
+      if (logs.length <= SHORT_STOP_LINES) return false;   // already small: nothing to gain
+      // The first line's time names the session, so a new Start needs no reset.
+      const session = `${participantId}|${eventId}|${logs[0].ts}`;
+      if ((await AsyncStorage.getItem(SHORT_STOP_KEY)) === session) return false;
+      const tail = logs.slice(-SHORT_STOP_LINES);
+      const short = [{ ts: tail[0].ts, icon: '✂️', msg: `Short Stop log: last ${tail.length} of ${logs.length} lines, the full log follows` }, ...tail];
+      if (await this.saveTrackingLog(participantId, eventId, short, totalSent, totalQueued, undefined, SHORT_STOP_TIMEOUT_MS)) {
+        await AsyncStorage.setItem(SHORT_STOP_KEY, session);
+      }
+    } catch { /* the full log is still pending */ }
+    return false;
   },
 
   // ✅ Lightweight liveness ping from the background heartbeat. Confirms

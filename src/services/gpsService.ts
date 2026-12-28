@@ -9,6 +9,7 @@ import { API_CONFIG } from '../constants/config';
 import i18n from '../i18n'; // adjust to wherever your configured i18next instance lives
 import { trackingSafetyService } from './trackingSafetyService';
 import { isStaleSession, PREVIOUS_DAY_QUIET_MS } from './trackingSessionRules';
+import { trackingLifecycle } from './trackingLifecycle';
 
 export interface GPSPosition {
   latitude: number;
@@ -96,7 +97,7 @@ export const LOG_UPLOADED_KEY = '@PFSLive:logUploaded';
 // behind, every later retry read "already uploaded" and dropped the pending
 // key — the log was never sent. Now a claim is 'claim:<ms>' and only a
 // confirmed upload writes '1'. A claim older than LOG_CLAIM_STALE_MS (the
-// upload's hard timeout is 12 s) belongs to an upload that died with the app
+// upload's hard timeouts are 12 s + 6 s for a short Stop log) belongs to an upload that died with the app
 // and may be taken over.
 export const LOG_CLAIM_STALE_MS = 60 * 1000;
 export const logClaimValue = (now: number = Date.now()): string => `claim:${now}`;
@@ -657,12 +658,44 @@ const _hydrateBufferOnce = async (): Promise<void> => {
   } catch { /* silent */ }
 };
 
+// ✅ [#LOG-ROUTINE] (2026-12-28, Bastogne) ~70 % of a device log was the engine
+// reporting every second: 238,000 "Transistor loc" and 162,000 "Throttled" lines on
+// one race day. The upload then hit the server's 512 KB cap, which drops the oldest
+// lines, and on 5 phones the start of the outage we were looking for was gone. A
+// routine line is written at most once a minute per kind; the next one says how
+// many like it were left out. Everything that explains something (sends, answers, errors,
+// queue, engine, start, stop, finish) is always written.
+const ROUTINE_LOG_EVERY_MS = 60 * 1000;
+const BG_FLUSH_THROTTLE_MS = 15000;   // see addLog
+const ROUTINE_LOG = /^(Transistor loc —|Throttled — only|Queue-throttled —|Offline \(cooldown\)|Offline \(no network\)|Skipped — backlog fix moved|Headless fix —|Headless wake \(location\)|PRESTART_SKIP — race not started)/;
+const _routineSeen = new Map<string, { at: number; left: number }>();
+// The text to log, or null when this routine line is left out.
+const _routineText = (msg: string, now: number): string | null => {
+  const kind = ROUTINE_LOG.exec(msg)?.[1];
+  if (!kind) return msg;
+  const last = _routineSeen.get(kind);
+  if (last && now >= last.at && now - last.at < ROUTINE_LOG_EVERY_MS) { last.left++; return null; }
+  _routineSeen.set(kind, { at: now, left: 0 });
+  return last && last.left > 0 ? `${msg} (+${last.left} more like this)` : msg;
+};
+
 // Exported so locationQueueService can log queue drops to the same on-device
 // panel. Imported there via require(), not import, to avoid a circular module
 // reference at load time.
 export const addLog = async (icon: string, msg: string): Promise<void> => {
+  const text = _routineText(msg, Date.now());
+  if (text === null) {
+    // ✅ A left-out line still saves what is waiting, at the same 15 s pace: these
+    // lines are what a pocketed phone's log is written on. Without it up to a
+    // minute was lost when the OS killed Livio, and that is the part we need.
+    if (_logDirty && AppState.currentState !== 'active' && Date.now() - _lastBgFlushAt >= BG_FLUSH_THROTTLE_MS) {
+      _lastBgFlushAt = Date.now();
+      await _flushLogsNow();
+    }
+    return;
+  }
   await _hydrateBufferOnce();
-  _logBuffer.push({ ts: Date.now(), icon, msg });
+  _logBuffer.push({ ts: Date.now(), icon, msg: text });
   _logDirty = true;
 
   // Seal the segment once it fills so the whole ride is retained on disk in
@@ -694,7 +727,6 @@ export const addLog = async (icon: string, msg: string): Promise<void> => {
   // the synchronous flush was added for, at ~1/15th the disk writes. Logs are NOT
   // DEBUG-gated, so TestFlight/production iOS still captures the full ride.
   if (AppState.currentState !== 'active') {
-    const BG_FLUSH_THROTTLE_MS = 15000;
     const nowMs = Date.now();
     if (nowMs - _lastBgFlushAt >= BG_FLUSH_THROTTLE_MS) {
       _lastBgFlushAt = nowMs;
@@ -711,6 +743,7 @@ export const addLog = async (icon: string, msg: string): Promise<void> => {
 // previous session (call at session start).
 const _resetLogBuffer = async (): Promise<void> => {
   _logBuffer = [];
+  _routineSeen.clear();
   _logDirty = false;
   if (_logFlushTimer) { clearTimeout(_logFlushTimer); _logFlushTimer = null; }
   try {
@@ -795,7 +828,10 @@ const _uploadTrackingLogOnFinish = async (
     // — which is the behaviour the comment above always described but, because
     // saveTrackingLog swallowed its errors and returned void, never actually had.
     // (The claim itself is now taken right after the check above.)
-    const uploaded = await locationService.saveTrackingLog(participantId, eventId, logs, sentCount, remaining);
+    const uploaded = await locationService.saveStopLog(participantId, eventId, logs, sentCount, remaining);
+    // Not our claim any more: a new Start cleared it during the upload. A '1' written
+    // now would mark the NEW session's log as sent and it would never be uploaded.
+    if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) !== myClaim) return;
     if (uploaded === false) {
       try { await AsyncStorage.removeItem(LOG_UPLOADED_KEY); } catch { /* silent */ }
       return;
@@ -1056,6 +1092,9 @@ const _processLocationForSendInternal = async (
     const MAX_DRAIN_BATCHES   = 5;       // 5 × batchSize(50) = up to 250 fixes/wake
     const DRAIN_TIME_BUDGET_MS = 12000;  // stay well under the iOS wake kill timer
     let _backlogRemains = false;
+    // ✅ [#DRAIN-PROVEN] (2026-12-28, Bastogne) Did stored fixes really go out just
+    // now? The order guard below may skip the queue throttle only then.
+    let _drainProven = false;
     try {
       const { QUEUE_COUNT_KEY, locationQueueService: _lq } = require('./locationQueueService');
       const qCountStr = await AsyncStorage.getItem(QUEUE_COUNT_KEY);
@@ -1127,6 +1166,9 @@ const _processLocationForSendInternal = async (
             if (fin === '1') break;
           } catch { /* silent */ }
         }
+
+        // Another caller holds the drain: only a send accepted in the last minute counts.
+        _drainProven = totalFlushed > 0 || (drainWasBusy && _lq.sentRecently());
 
         if (totalFlushed > 0) {
           // Do NOT bump BACKGROUND_SENT_COUNT_KEY here — processQueue() already
@@ -1281,6 +1323,13 @@ const _processLocationForSendInternal = async (
         // at the interval rate, exactly like a first-fix offline queue would.
         // allowProbe:false — a probe window is not a drain (see hasNetwork).
         const online = await locationQueueService.hasNetwork({ allowProbe: false });
+        // ✅ [#DRAIN-PROVEN] (2026-12-28, Bastogne 100 km) "Online" is NetInfo's
+        // opinion. With a link but no working data every send failed, the 60 s
+        // cooldown was on, and NetInfo still said online: p11368 queued about a fix
+        // a second instead of one per interval, filled the 1500 slots and lost
+        // 111 min of its track (24 phones grew like this). So the throttle is
+        // skipped only when stored fixes really went out in this pass.
+        const draining = online && _drainProven;
 
         // ✅ Movement gate for the guard path.
         //
@@ -1318,15 +1367,6 @@ const _processLocationForSendInternal = async (
             await addLog('🚶', `Skipped — backlog fix moved only ${movedM.toFixed(1)}m (need ${needM.toFixed(1)}m)${tag}`);
             return;
           }
-
-          // Advance the anchor: this fix IS being kept, it just travels via the
-          // queue. Without this every subsequent backlog fix would compare
-          // against the same stale position and pass regardless of movement.
-          await AsyncStorage.setItem(LAST_POSITION_KEY, JSON.stringify({
-            lat: raw.latitude,
-            lon: raw.longitude,
-            acc: raw.accuracy ?? null,
-          }));
         }
 
         // Enrichment for a guard-queued fix. The main enrichment block sits after
@@ -1349,9 +1389,6 @@ const _processLocationForSendInternal = async (
                 guardElevationGain = parseFloat((raw.altitude - lastAlt).toFixed(1));
               }
             }
-            // Advance the baseline here too. Skipping it left the next non-guarded
-            // fix computing its gain against a stale altitude.
-            await AsyncStorage.setItem(LAST_ALTITUDE_KEY, String(raw.altitude));
           }
         } catch { /* silent */ }
 
@@ -1389,7 +1426,7 @@ const _processLocationForSendInternal = async (
           eventId,
           queuedAt:         new Date().toISOString(),
           retryCount:       0,
-        }, /* throttle = */ !online);
+        }, /* throttle = */ !draining);
 
         // Bypass the queue throttle ONLY while online (a real drain): throttling
         // a drained fix again just discarded it — "Queue-throttled — fix dropped"
@@ -1407,6 +1444,23 @@ const _processLocationForSendInternal = async (
         // positions. That is what the note above warns about. Spacing is already
         // enforced upstream; the queue's job here is ordering, not rate limiting.
         // Only when it really was stored — a throttle drop logged its own line.
+        if (stored) {
+          // Advance the anchor: this fix IS being kept, it just travels via the
+          // queue. Without this every subsequent backlog fix would compare
+          // against the same stale position and pass regardless of movement.
+          // Only once stored [#DRAIN-PROVEN]: a fix the queue throttle drops must
+          // not move it, or the metres up to that fix are never recorded when
+          // the runner then stands still. Same for the altitude baseline (without
+          // it the next non-guarded fix took its gain from a stale altitude).
+          await AsyncStorage.setItem(LAST_POSITION_KEY, JSON.stringify({
+            lat: raw.latitude,
+            lon: raw.longitude,
+            acc: raw.accuracy ?? null,
+          }));
+          if (raw.altitude !== null && raw.altitude !== undefined) {
+            await AsyncStorage.setItem(LAST_ALTITUDE_KEY, String(raw.altitude));
+          }
+        }
         if (stored) await addLog('📥', `Backlog present — current fix queued behind it${tag}`);
         if (stored && fixTs > 0) await _rememberFixTs(fixTs);   // [#SAME-FIX-ONCE]
       } catch { /* silent */ }
@@ -1489,10 +1543,11 @@ const _processLocationForSendInternal = async (
     // ✅ Enrichment AFTER the movement gate — elevation + battery reads only run
     // for a fix we're actually going to send, not on every suppressed fire.
     let elevationGain: number | undefined;
+    let prevAltStr: string | null = null;
     if (currentAltitude !== null) {
-      const lastAltStr = await AsyncStorage.getItem(LAST_ALTITUDE_KEY);
-      if (lastAltStr) {
-        const lastAlt = parseFloat(lastAltStr);
+      prevAltStr = await AsyncStorage.getItem(LAST_ALTITUDE_KEY);
+      if (prevAltStr) {
+        const lastAlt = parseFloat(prevAltStr);
         if (!isNaN(lastAlt) && currentAltitude > lastAlt) {
           elevationGain = parseFloat((currentAltitude - lastAlt).toFixed(1));
         }
@@ -1537,11 +1592,12 @@ const _processLocationForSendInternal = async (
       }
     }
     await AsyncStorage.setItem(LAST_SENT_KEY, String(now));
-    await AsyncStorage.setItem(LAST_POSITION_KEY, JSON.stringify({
+    const committedPos = JSON.stringify({
       lat: location.latitude,
       lon: location.longitude,
       acc: raw.accuracy ?? null,
-    }));
+    });
+    await AsyncStorage.setItem(LAST_POSITION_KEY, committedPos);
     // [#SAME-FIX-ONCE] sent now, or queued by sendLocation if the post fails.
     if (fixTs > 0) await _rememberFixTs(fixTs);
 
@@ -1602,6 +1658,13 @@ const _processLocationForSendInternal = async (
 
     if (!result.success) {
       await addLog('🔴', `API rejected — ${result.message ?? 'unknown'}${tag}`);
+      // ✅ [#DRAIN-PROVEN] Neither sent nor queued: this fix exists nowhere, so the
+      // anchor and altitude go back, or a runner who now stands still has no fix here.
+      if (/^Location not queued/.test(result.message ?? '') && lastPosStr
+          && (await AsyncStorage.getItem(LAST_POSITION_KEY)) === committedPos) {
+        await AsyncStorage.setItem(LAST_POSITION_KEY, lastPosStr);
+        if (prevAltStr !== null) await AsyncStorage.setItem(LAST_ALTITUDE_KEY, prevAltStr);
+      }
       return;
     }
 
@@ -2001,7 +2064,8 @@ const _enginePulse = async (via: 'fix' | 'push', srcOverride?: 'headless'): Prom
 //   4. the backlog;
 //   5. the device log (at most once per WAKE_LOG_EVERY_MS), so the review sees
 //      why the phone went quiet.
-// Never after a Stop or a finish (no session / finish flag): nothing to wake.
+// Never after a Stop or a finish (no session / finish flag): nothing to wake,
+// except a Stop log that is still waiting [#STOP-DELIVERED].
 export const TRACK_WAKE_TASK = 'livio-track-wake';
 const WAKE_LOG_EVERY_MS = 30 * 60 * 1000;
 const WAKE_LOG_AT_KEY = '@PFSLive:wakeLogAt';
@@ -2026,10 +2090,36 @@ export const isTrackWakePayload = (payload: any): boolean => {
   return false;
 };
 
+// ✅ [#STOP-DELIVERED] (2026-12-28, Bastogne) A wake push for a session that has
+// ended means the server does not know about the Stop or finish: its log never got
+// through, and until now it was retried only when Livio was opened. Send it from
+// the wake. Same lock and rules as HomeScreen's drain-pending-finish: never beside
+// a Stop, a Start or a live session.
+const _uploadPendingStop = async (): Promise<void> => {
+  if (!(await AsyncStorage.getItem(PENDING_FINISH_KEY)) || trackingLifecycle.isStarting()) return;
+  const release = trackingLifecycle.beginStop(undefined, 'logRetry');
+  if (!release) return;
+  try {
+    const pendingStr = await AsyncStorage.getItem(PENDING_FINISH_KEY);
+    if (!pendingStr || (await AsyncStorage.getItem(TRACKING_PARAMS_KEY)) !== null) return;
+    const p = JSON.parse(pendingStr);
+    if (!p?.participantId || !p?.eventId) return;
+    if (!isLogUploadTaken(await AsyncStorage.getItem(LOG_UPLOADED_KEY))) {
+      await addLog('📲', 'The server had not heard of the Stop: log sent again after its wake push');
+    }
+    const n = async (k: string) => parseInt((await AsyncStorage.getItem(k)) || '0', 10) || 0;
+    const sent = typeof p.sent === 'number' ? p.sent : Math.max(await n(BACKGROUND_SENT_COUNT_KEY), await n(FINAL_SENT_COUNT_KEY));
+    await _uploadTrackingLogOnFinish(String(p.participantId), String(p.eventId), sent);
+    if ((await AsyncStorage.getItem(LOG_UPLOADED_KEY)) === '1' && (await AsyncStorage.getItem(PENDING_FINISH_KEY)) === pendingStr) {
+      await AsyncStorage.removeItem(PENDING_FINISH_KEY);
+    }
+  } finally { release(); }
+};
+
 export const wakeFromPush = async (): Promise<void> => {
   try {
     const raw = await AsyncStorage.getItem(TRACKING_PARAMS_KEY);
-    if (!raw) return;
+    if (!raw) { await _uploadPendingStop(); return; }
     if ((await AsyncStorage.getItem(RACE_FINISHED_KEY)) === '1') return;
     if (await _stopIfStale('Wake push')) return;
     await addLog('📲', `Wake push from the server (app ${AppState.currentState})`);
@@ -2452,6 +2542,9 @@ export const finishBackgroundStop = async (
   // 1) Kill engine + notification NOW — must not wait on the network.
   try { await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK); } catch {}
   try { await BackgroundGeolocation.stop(); _removeTransistorListeners(); } catch {}
+  // ✅ Like the live finish: before the upload (12 s + 6 s), or an app killed in it
+  // leaves "Livio stopped tracking" scheduled for a runner who has finished.
+  try { await trackingSafetyService.disarm(); } catch {}
 
   // 2) Upload (can be slow; notification is already gone).
   let sentCount = 0;
@@ -3436,7 +3529,12 @@ export const gpsService = {
           const _e = _earlierLog;
           try {
             const { locationService: _ls } = require('./locationService');
-            void Promise.resolve(_ls.saveTrackingLog(_e.participantId, _e.eventId, _e.logs, _e.sent, _e.queued)).catch(() => { /* best effort */ });
+            // ✅ Same runner and race (Stop, then Start again): 'interim', or the server
+            // takes this late log as a Stop of the session just started and sends no
+            // more wake pushes. Another race: its Stop, short when the full one fails.
+            void Promise.resolve(_e.participantId === String(participantId) && _e.eventId === String(eventId)
+              ? _ls.saveTrackingLog(_e.participantId, _e.eventId, _e.logs, _e.sent, _e.queued, 'interim')
+              : _ls.saveStopLog(_e.participantId, _e.eventId, _e.logs, _e.sent, _e.queued)).catch(() => { /* best effort */ });
           } catch { /* best effort */ }
         }
         if (API_CONFIG.DEBUG) console.log('✅ Transistor started');

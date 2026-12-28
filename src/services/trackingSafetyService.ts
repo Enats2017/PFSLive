@@ -37,6 +37,12 @@
 //                16-18 min dead zones, 20 min only the real outages (410 62 min,
 //                353 36 min, 501 30 min). Once per outage; withdrawn on the
 //                first accepted send.
+//                Nothing sent at all since the gun: after NOT_SENT_YET_MS (8 min)
+//                already [#NOT-SENT-YET] (2026-12-28, Bastogne: 6 phones sent their
+//                first fix 17 min to 6 h late). Replayed on 11 races, 1,566 phones:
+//                53 warnings, 51 of them real outages of 19 min or more, the other
+//                two were back after 8 and 11 min. The device log says whether the
+//                warning was shown.
 //
 // "Sign of life" = a GPS event that reached the send path after the gun, OR an
 // engine heartbeat after the gun. The heartbeat matters: it fires every 60 s
@@ -62,6 +68,7 @@ export const WATCHDOG_MIN_RESCHEDULE_MS = 60 * 1000;
 export const EARLY_START_MS = 30 * 60 * 1000;
 export const EARLY_REMIND_BEFORE_GUN_MS = 10 * 60 * 1000;
 export const NOT_SENDING_MS = 20 * 60 * 1000;
+export const NOT_SENT_YET_MS = 8 * 60 * 1000;
 // One AsyncStorage write per accepted send at most every 30 s (5 s fixes near
 // the finish); the 20-min rule does not need it finer.
 const LAST_SENT_WRITE_MS = 30 * 1000;
@@ -123,7 +130,7 @@ export function shouldWarnNotSending(queueCount: number, lastSentMs: number | nu
   if (!(queueCount > 0)) return false;
   const since = lastSentMs ?? aliveSinceMs;
   if (since === null || !isFinite(since)) return false;
-  if (nowMs - since < NOT_SENDING_MS) return false;
+  if (nowMs - since < (lastSentMs === null ? NOT_SENT_YET_MS : NOT_SENDING_MS)) return false;
   return warnedFor !== String(lastSentMs ?? 0);
 }
 
@@ -163,11 +170,31 @@ const checkNotSending = async (now: number): Promise<void> => {
   if (!shouldWarnNotSending(queueCount, lastSent, aliveSince, warnedFor, now)) return;
   // Marked first: if notifications are denied the attempt is not repeated every minute.
   await AsyncStorage.setItem(NOT_SENDING_WARNED_KEY, String(lastSent ?? 0));
-  await Notifications.scheduleNotificationAsync({
-    identifier: SAFETY_NOT_SENDING_ID,
-    content: { title: i18n.t('home:safety.notSendingTitle'), body: i18n.t('home:safety.notSendingBody'), data: { type: 'tracking_check' } },
-    trigger: null,   // now — a phone without data still shows a local notification
-  });
+  const what = `${lastSent === null ? 'nothing sent since the start' : `last sent ${Math.round((now - lastSent) / 60000)} min ago`}, ${queueCount} fix(es) waiting`;
+  try {
+    await Notifications.scheduleNotificationAsync({
+      identifier: SAFETY_NOT_SENDING_ID,
+      content: {
+        title: i18n.t('home:safety.notSendingTitle'),
+        body: i18n.t(lastSent === null ? 'home:safety.notSentYetBody' : 'home:safety.notSendingBody'),
+        data: { type: 'tracking_check' },
+      },
+      trigger: null,   // now — a phone without data still shows a local notification
+    });
+    // Notifications switched off: iOS and Android accept the call and show nothing.
+    let allowed: boolean | null = null;
+    try { allowed = (await Notifications.getPermissionsAsync())?.granted ?? null; } catch { /* unknown */ }
+    await logSafety(allowed === false
+      ? `No-internet warning NOT shown, notifications are off (${what})`
+      : `No-internet warning shown to the runner (${what})`);
+  } catch (e: any) {
+    await logSafety(`No-internet warning NOT shown: ${String(e?.message ?? e).slice(0, 80)} (${what})`);
+  }
+};
+
+// gpsService imports this file: required late, no import cycle. Never throws.
+const logSafety = async (msg: string): Promise<void> => {
+  try { await require('./gpsService').addLog('📵', msg); } catch { /* silent */ }
 };
 
 export const trackingSafetyService = {

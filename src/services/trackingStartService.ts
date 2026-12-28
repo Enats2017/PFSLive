@@ -46,7 +46,16 @@ const RACE_FINISHED_KEY_LOCAL = '@PFSLive:raceFinished';
 
 export const START_PING_DELAYS_MS = [0, 3000, 10000, 30000];
 
-export type StartPingResult = 'sent' | 'rejected' | 'stopped' | 'gave_up' | 'skipped';
+// ✅ [#ALREADY-FINISHED] (2026-12-28, Bastogne) Six runners pressed Start after
+// RaceResult had timed their finish: their followers saw a new session and a
+// position far from the route's end. A Start after the gun asks the server; it answers
+// already_finished and opens no session, and HomeScreen stops and says why.
+// Only while the answer is about THIS tap: a ping that is delivered later (JS
+// timers sleep in a pocket) could be answered after the runner's real finish and
+// would end a session whose positions are still on the phone.
+const FINISH_CHECK_MAX_AGE_MS = 2 * 60 * 1000;
+
+export type StartPingResult = 'sent' | 'finished' | 'rejected' | 'stopped' | 'gave_up' | 'skipped';
 
 // Battery and device at Start (2026-10-24): the server log showed five silent
 // starts with every permission right and nothing else to go on — battery
@@ -116,6 +125,7 @@ export const sendTrackingStartPing = async (opts: {
   const { participantId, eventId, startedAfterGun, isStillTracking } = opts;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   if (!participantId || !eventId) return 'skipped';
+  const tappedAt = Date.now();
 
   const diag = await buildStartDiag(startedAfterGun);
   try {
@@ -145,14 +155,16 @@ export const sendTrackingStartPing = async (opts: {
     }
     try {
       const headers = await API_CONFIG.getHeaders();
-      await axios.post(
+      const fresh = () => Math.abs(Date.now() - tappedAt) <= FINISH_CHECK_MAX_AGE_MS;
+      const askFinish = startedAfterGun && fresh();
+      const answer: any = await axios.post(
         getApiEndpoint(API_CONFIG.ENDPOINTS.SAVE_TRACKING_START),
-        { participantId, eventId, diag },
+        { participantId, eventId, diag, ...(askFinish ? { finishCheck: 1 } : {}) },
         { headers, timeout: API_CONFIG.TIMEOUT },
       );
       if (API_CONFIG.DEBUG) console.log('✅ start ping sent', participantId, eventId);
       await clearPending();
-      return 'sent';
+      return askFinish && fresh() && Number(answer?.data?.data?.already_finished) === 1 ? 'finished' : 'sent';
     } catch (e: any) {
       // A 4xx (other than 429) is a definitive answer — retrying can't change it.
       const status = e?.response?.status;
