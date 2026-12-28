@@ -5,6 +5,7 @@
 // Prove they fail on older code:  APP_SRC=/path/to/old/src npm run test:event28
 const assert = require('assert');
 const fs = require('fs');
+const ts = require('typescript');   // before the harness, which stubs packages
 const { M, load, test, run, SRC } = require('./harness');
 
 const QK = '@PFSLive:locationQueue', QCK = '@PFSLive:locationQueueCount';
@@ -370,6 +371,25 @@ const sentFixes = () => M.api.posted.filter((p) => /insert_participant/.test(p.u
     const short = Number(/SHORT_STOP_TIMEOUT_MS = ([\d_]+)/.exec(fs.readFileSync(`${SRC}/services/locationService.ts`, 'utf8'))[1].replace(/_/g, ''));
     const wait = Number(/START_WAIT_FOR_STOP_MS = (\d+) \* 1000/.exec(fs.readFileSync(`${SRC}/screens/HomeScreen.tsx`, 'utf8'))[1]) * 1000;
     assert.ok(30000 + 12000 + short + 5000 <= wait && wait < 60000, `${short} / ${wait}`);
+  });
+  test('app closed during the Stop upload, reopened within the minute and left open: the Stop still goes out by itself', async () => {
+    const s = fs.readFileSync(`${SRC}/screens/HomeScreen.tsx`, 'utf8').replace(/\r/g, '');
+    const at = s.lastIndexOf('useEffect(() => {', s.indexOf('const drainPendingFinish = async () => {')) + 'useEffect(() => {'.length;
+    const end = s.indexOf('sub.remove(); };', at) + 'sub.remove(); };'.length;
+    const js = ts.transpileModule('function eff() {' + s.slice(at, end) + '}', { compilerOptions: { target: 'ES2020' } }).outputText;
+    const G = GPS(), timers = [], sent = [];
+    const deps = { ...G, trackingLifecycle: load('services/trackingLifecycle').trackingLifecycle, locationQueueService: Q().locationQueueService, AsyncStorage: require('@react-native-async-storage/async-storage').default,
+      isTracking: async () => false, getFullTrackingLog: async () => ls(5), AppState: { addEventListener: () => ({ remove() {} }) }, API_CONFIG: { DEBUG: false },
+      locationService: { saveStopLog: async (p, e, l) => { sent.push([p, e, l.length]); return true; }, saveTrackingLog: async (p, e, l) => { sent.push([p, e, l.length]); return true; } },
+      setTimeout: (f, ms) => timers.push({ f, ms }), clearTimeout: (id) => { timers[id - 1].off = true; } };
+    const run1 = () => new Function(...Object.keys(deps), js + '; return eff();')(...Object.values(deps));
+    M.store.set(PEND, JSON.stringify({ participantId: '2', eventId: '12', sent: 12, queued: 0 })); M.store.set(UP, G.logClaimValue(M.clock - 20000));
+    const stop = run1(); await settle(40);
+    assert.deepStrictEqual(sent, [], 'the claim may still be running'); assert.strictEqual(timers.length, 1, 'one look later');
+    M.clock += timers[0].ms; timers[0].f(); await settle(40);
+    assert.deepStrictEqual(sent, [['2', '12', 5]]); assert.strictEqual(M.store.get(UP), '1'); assert.ok(!M.store.has(PEND)); assert.strictEqual(timers.length, 1, 'no loop');
+    stop(); M.store.set(PEND, JSON.stringify({ participantId: '2', eventId: '12' })); M.store.set(UP, G.logClaimValue(M.clock));
+    const stop2 = run1(); await settle(40); stop2(); assert.ok(timers[1].off, 'cleared with the screen');
   });
   results.push(await run('6. The Stop reaches the server'));
 

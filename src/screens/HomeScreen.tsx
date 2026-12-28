@@ -33,7 +33,7 @@ import {
   isTracking, getTrackingParams, stopWatching, attachUi, detachUi, rehydrateTracking,
   LOG_UPLOADED_KEY, getFullTrackingLog,PENDING_FINISH_KEY, FINAL_SENT_COUNT_KEY,
   GPS_HEALTH_KEY, maybeUploadInterimLog, START_BACKGROUNDED_CODE, addLog, getSessionActivity,
-  isLogUploadTaken, logClaimValue,
+  isLogUploadTaken, logClaimValue, LOG_CLAIM_STALE_MS,
 } from '../services/gpsService';
 import { isStaleSession, computeRaceStartTime, shouldResumePendingStart, isPreviousDaySession } from '../services/trackingSessionRules';
 import { trackingLifecycle, STOP_STUCK_MS } from '../services/trackingLifecycle';
@@ -2502,6 +2502,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   // survives teardown (unlike component state, empty on cold start).
   useEffect(() => {
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     const drainPendingFinish = async () => {
       // ✅ Never beside a running Stop (2026-11-26 review). A manual Stop marks
@@ -2534,7 +2535,14 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         // upload still running elsewhere (leave the pending key, retry later); a
         // stale claim = an upload that died with the app — taken over.
         const uploadedState = await AsyncStorage.getItem(LOG_UPLOADED_KEY);
-        if (uploadedState !== '1' && isLogUploadTaken(uploadedState)) return;
+        if (uploadedState !== '1' && isLogUploadTaken(uploadedState)) {
+          // ✅ Look again once that claim is stale (phone test 2026-12-28): Stop, app
+          // closed during the upload, reopened within the minute and left open — the
+          // Stop then reached the server only at the next foreground.
+          // Once per screen: every foreground looks again anyway.
+          if (!cancelled && !retryTimer) retryTimer = setTimeout(drainPendingFinish, LOG_CLAIM_STALE_MS + 1000);
+          return;
+        }
         const alreadyUploaded = uploadedState === '1';
         if (!alreadyUploaded) {
           let pid = '', eid = '';
@@ -2603,7 +2611,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') drainPendingFinish();
     });
-    return () => { cancelled = true; sub.remove(); };
+    return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); sub.remove(); };
   }, []);
 
   // ✅ Upload leftover fixes from ended sessions on mount and every foreground.

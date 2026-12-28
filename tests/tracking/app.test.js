@@ -3562,7 +3562,7 @@ const L = () => load('services/locationService').locationService;
       assert.ok(s.includes('if (!isLogUploadTaken(alreadyUploaded)) {'), 'Stop: stale claim → upload');
       const at = s.indexOf('const drainPendingFinish = async () => {');
       const fn = s.slice(at, s.indexOf('drainPendingFinish();', at));
-      assert.ok(fn.includes("if (uploadedState !== '1' && isLogUploadTaken(uploadedState)) return;"), 'fresh claim → leave the pending key');
+      assert.ok(/if \(uploadedState !== '1' && isLogUploadTaken\(uploadedState\)\) \{\n(\s*\/\/[^\n]*\n)+\s*if \(!cancelled && !retryTimer\) retryTimer = setTimeout\(drainPendingFinish, LOG_CLAIM_STALE_MS \+ 1000\);\n\s*return;\n/.test(fn), 'fresh claim → leave the pending key, look once more when it is stale');
       assert.ok(fn.includes('const sent = keptSent ?? Math.max('), 'kept counts (old code: totalSent 0)');
       assert.strictEqual((s.match(/await AsyncStorage\.setItem\(LOG_UPLOADED_KEY, '1'\);/g) || []).length, 2, '"1" only after a confirmed upload (Stop + retry)');
       assert.ok(!/setItem\(LOG_UPLOADED_KEY, '1'\);\n\s*const uploaded/.test(s), 'no "1" before the network call');
