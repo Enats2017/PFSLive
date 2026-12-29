@@ -13,4 +13,8 @@ description: Audit a finished change with fresh eyes until a full round finds no
 6. **Done** only after a clean FULL round over base..tip. An area that was clean and did not change is not audited again.
 7. **Report:** what was found and fixed, what was left and why, which flows were checked, what nobody checked.
 
+**Buttons and forms in the change:** follow each click to the end, in order. Does a later step undo an earlier one? Can two
+requests finish in the wrong order? Does an old value come back (stale state, effect, autosave)? Is there a condition that is
+never true? Does the end result match the text on the button?
+
 Also compare with the plan: is every requirement there, and nothing that was not asked for?

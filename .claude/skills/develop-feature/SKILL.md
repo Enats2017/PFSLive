@@ -16,6 +16,8 @@ description: Build an approved plan or fix a bug in small steps that follow the 
 Always:
 - Screen -> hook -> service; endpoints in `API_CONFIG`; errors through `useScreenError`; texts in EN, FR, NL.
 - Works offline, logged out, on iOS and Android, and after the app was killed.
+- An answer that arrives after the screen is closed or another event is chosen is ignored. Every listener, timer and GPS watch is
+  removed on leaving, except the background tracking that must continue.
 - A renamed or new storage key: grep the text of the key in all services.
 - Phones keep old versions for weeks: the API must serve both. No new native part unless the plan says so.
 
