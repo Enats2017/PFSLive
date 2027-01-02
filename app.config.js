@@ -157,12 +157,9 @@ export default ({ config }) => {
           }
         }
       ],
-      [
-        "@rnmapbox/maps",
-        {
-          RNMAPBOX_MAPS_DOWNLOAD_TOKEN: mapboxDownloadToken
-        }
-      ],
+      // No token here: this config is copied into the app and every update. The map package
+      // reads RNMAPBOX_MAPS_DOWNLOAD_TOKEN from the build environment itself.
+      "@rnmapbox/maps",
       "expo-asset",
       [
         "expo-location",
