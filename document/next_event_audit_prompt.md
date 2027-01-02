@@ -1,10 +1,9 @@
 # Pre-race audit prompt (copy, fill in the 4 lines at the top, paste to Claude)
 
 ```
-Event: <event name>, product_app_id <id>, race date(s) <dates>, timezone <tz>
-Latest prod backup: D:\db_backup\<file>.sql.gz   (import only the tables needed into db_larssie_live_1024)
-What is deployed on prod right now: larssie main <commit or "up to date">, app OTA <commit or "latest master">
-Special this time: <e.g. Challenge A/B numbers, night race, shared contest lists, loop course, nothing special>
+Event: Bastogne-Wiltz-Bastogne - Castle Trail Wiltz, product_app_id 28, race date(s) 2026-12-27, timezone Europe/Brussels
+Latest prod backup: D:\db_backup\cceubvdzfw_2026_12_25_06_20_02.sql.gz   (import only the tables needed into db_larssie_live_1024)
+gpx files at C:\xampp\htdocs\larssie\image\mobile_app\gpx_files\ downloaded
 
 Do a full end-to-end pre-race audit of tracking, results and the other app features for this event, the same way as
 for Terhills (event 25) and Dinant Winter (event 26). Do not assume anything: check the live APIs, the backup and the

@@ -743,6 +743,76 @@ Aaron Fargose.
 
 **Status:** credited on live 2026-12-19 (user ran the verify call and checks). Mails ready to send.
 
+## 2026-12-28 — SurveyHero #161819225: withdrawal (herroeping) of Livio+ EUR 1 Christmas offer (Matthias Sandra, wearetherun@gmail.com)
+
+**Ticket:** contact form, 2026-12-28 14:53, in Dutch. Withdraws from Livio 20 + Livio Unlimited (order 776250, bought 23 Dec,
+EUR 2.33) within the 14 days, including the 24-month commitment and the year-2 payment. Asks: confirm receipt with date,
+stop both memberships and the renewal, refund within 14 days.
+
+**Findings** (dump `cceubvdzfw_2026_12_28_15_20_02`):
+
+- Web customer 403592, order **776250**, 2026-12-23 22:00, plan 43 (Livio 20) + bundled Livio Unlimited, coupon LIVIO20SANTA
+  (EUR 16.50 off). Mollie `tr_oWbSEyCmJw7E4nunNaLbJ`, status paid. EUR 2.33 = 1.00 + 1.33 handling fee (customer's amount;
+  fits the coupon, our own total row is gone).
+- **The order is already deleted from our database.** No row in `oc_order`, `oc_order_product`, `oc_order_product_transaction`,
+  `oc_order_total`, `oc_order_history`, `oc_mollie_callback`, `oc_participant` or `oc_customer_membership` (id 24898 is missing between
+  24897 and 24899). Orders 776235-776265 are all there except this one. Left over: `oc_mollie_payments`, `oc_log`.
+  Deleted and refunded by the user (Aaron), confirmed 2026-12-28.
+- Renewal: the recurring script reads `oc_customer_membership`, so with the row gone nothing is charged in year 2. The Mollie
+  customer `cst_hDZ3sNdu4p` is still on the account.
+- **Livio Unlimited is still active:** app account 11791, `oc_customer_membership_app` 6382 (`trc_comp`, free, app order 6416), valid to
+  2027-12-23, auto_renewal 0. The nightly sync only ends it when its own end date has passed.
+- Refund: EUR 2.33, Mollie, 2026-12-27 11:12, status Refunded, "Customer Cancel", ARN 74871156361294505968753 (user's Mollie screenshot).
+  That is one day BEFORE this contact form.
+- 24-month lock (`noStopFirstYear`) blocks the member's own stop button only; it does not decide on a legal withdrawal.
+- Billing details have a company and VAT number (We Are The Run, BE1016140920). The withdrawal right is for consumers only; client decides.
+- Dates: received 28 Dec, day 5 of 14. Refund due by 11 Jan 2027.
+
+### To client
+
+Hello Sir,
+
+The request from Matthias Sandra (order 776250) is handled.
+
+- Matthias bought Livio 20 with the code LIVIO20SANTA on 23 December and withdrew on 28 December, so within the 14 days.
+- The registration and the Livio+ membership are deleted, and the EUR 2.33 was refunded in Mollie on 27 December (ARN 74871156361294505968753).
+- The free Livio Unlimited in the app is also removed.
+- The second year will not be charged.
+
+Below is a reply for Matthias.
+
+---
+
+### Client → participant
+
+Beste Matthias,
+
+Wij bevestigen dat wij uw herroeping op 28 december 2026 goed ontvangen hebben, binnen de termijn van 14 dagen.
+
+- Uw Livio+ lidmaatschap (Livio 20, inschrijvingsnummer 776250) en Livio Unlimited zijn stopgezet.
+- De verbintenis van 24 maanden en de automatische verlenging vervallen. Er worden geen verdere betalingen aangerekend, ook niet voor het tweede jaar.
+- Het volledige bedrag van € 2,33 is op 27 december 2026 al teruggestort via het betaalmiddel waarmee u betaald hebt.
+
+Gegevens van de terugbetaling:
+- Bedrag: € 2,33
+- Datum: 27 december 2026
+- Status: terugbetaald
+- Referentienummer (ARN): 74871156361294505968753
+
+In bijlage vindt u het bewijs van de terugbetaling. Het kan enkele werkdagen duren voor u het bedrag op uw rekening ziet. Ziet u het dan nog niet, dan kan uw bank de terugbetaling opzoeken met het ARN-nummer.
+
+Sportieve groeten,
+Team Livio
+
+---
+
+Thank you,
+Aaron Fargose.
+
+**Status:** order deleted + refunded by the user; user removes Livio Unlimited (app membership 6382) by hand 2026-12-28, then the mail can go out.
+
+---
+
 ## Templates
 
 ### Deleted account, wants back in (participant)
