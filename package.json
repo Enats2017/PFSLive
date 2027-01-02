@@ -18,6 +18,7 @@
     "test:card": "tsc src/screens/ProfileScreen/profileCard.ts src/screens/ProfileScreen/profileCard.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .cardtest && node .cardtest/screens/ProfileScreen/profileCard.test.js",
     "test:free-tracking-status": "tsc src/screens/EventDetails/freeTrackingStatus.ts src/screens/EventDetails/freeTrackingStatus.test.ts --rootDir src --target es2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --resolveJsonModule --outDir .cardtest && node .cardtest/screens/EventDetails/freeTrackingStatus.test.js",
     "test:all": "node scripts/run-tests.mjs",
+    "test:config-secrets": "node tests/config/app-config-secrets.test.mjs",
     "test:tracking": "node tests/tracking/app.test.js",
     "test:event28": "node tests/tracking/event28.test.js",
     "test:growth": "node tests/growth/app.test.js",
